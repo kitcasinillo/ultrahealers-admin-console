@@ -32,6 +32,24 @@ export const formSchema = z.object({
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             return emails.length > 0 && emails.every(email => emailRegex.test(email));
         }, { message: "Must be a valid email or comma-separated list of emails (e.g. admin1@example.com, admin2@example.com)" }).optional(),
+        seeker_dashboard_url: z.string().refine((val) => {
+            if (!val || !val.trim()) return true;
+            try {
+                const parsed = new URL(val.trim());
+                return parsed.protocol === "http:" || parsed.protocol === "https:";
+            } catch {
+                return false;
+            }
+        }, { message: "Must be a valid http:// or https:// URL" }).optional(),
+        healer_dashboard_url: z.string().refine((val) => {
+            if (!val || !val.trim()) return true;
+            try {
+                const parsed = new URL(val.trim());
+                return parsed.protocol === "http:" || parsed.protocol === "https:";
+            } catch {
+                return false;
+            }
+        }, { message: "Must be a valid http:// or https:// URL" }).optional(),
         seeker_subject: z.string().min(1, "Seeker subject is required"),
         seeker_body: z.string().min(1, "Seeker body message is required"),
         healer_subject: z.string().min(1, "Healer subject is required"),
@@ -78,6 +96,8 @@ export const defaultValues: SettingsFormValues = {
     ],
     welcomeEmails: {
         admin_email: "ultrahealerz@gmail.com",
+        seeker_dashboard_url: "https://ultrahealers.com/dashboard",
+        healer_dashboard_url: "https://ultrahealers.com/healer/dashboard",
         seeker_subject: "Welcome to Ultra Healers, {{name}} - Getting Started",
         seeker_body: `Welcome, {{name}}!
 

@@ -6,10 +6,32 @@
 
   var API_ENDPOINT = (function () {
     var host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return 'http://localhost:5001/api/v1/analytics/collect';
+    var isLocal = host === 'localhost' || host === '127.0.0.1';
+    var scriptEl = document.currentScript || document.querySelector('script[src*="uh-analytics.js"]');
+
+    function resolveValidUrl(val) {
+      if (!val || typeof val !== 'string') return '';
+      var trimmed = val.trim();
+      if (
+        !trimmed ||
+        /^%VITE_.*%$/.test(trimmed) ||
+        trimmed.indexOf('your-backend') !== -1 ||
+        trimmed.indexOf('your-production-api') !== -1
+      ) {
+        return '';
+      }
+      if (!/^https?:\/\//i.test(trimmed)) return '';
+      return trimmed.replace(/\/+$/, '');
     }
-    return 'https://api.ultrahealers.com/api/v1/analytics/collect';
+
+    var primaryUrl = scriptEl ? resolveValidUrl(scriptEl.getAttribute('data-api-url')) : '';
+    var prodUrl = scriptEl ? resolveValidUrl(scriptEl.getAttribute('data-prod-api-url')) : '';
+
+    if (isLocal) {
+      return (primaryUrl || 'http://localhost:5001') + '/api/v1/analytics/collect';
+    }
+
+    return (primaryUrl || prodUrl || 'https://high-nerta-ultrahealers-547dcae6.koyeb.app') + '/api/v1/analytics/collect';
   })();
 
   function getOrSetSessionId() {

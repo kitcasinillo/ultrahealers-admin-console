@@ -42,7 +42,8 @@ export function SettingsPage() {
     useEffect(() => {
         const fetchSettings = async () => {
             try {
-                const response = await fetch(`${import.meta.env.VITE_API_URL}/api/settings`);
+                const apiUrl = (import.meta.env.VITE_API_URL || "http://localhost:5001").replace(/\/+$/, "");
+                const response = await fetch(`${apiUrl}/api/settings`);
                 const payload = await response.json();
 
                 if (!response.ok || !payload.success) {
@@ -87,6 +88,8 @@ export function SettingsPage() {
                     },
                     welcomeEmails: {
                         admin_email: data.welcome_emails?.admin_email ?? data.admin_email ?? defaultValues.welcomeEmails.admin_email,
+                        seeker_dashboard_url: data.welcome_emails?.seeker_dashboard_url ?? defaultValues.welcomeEmails.seeker_dashboard_url,
+                        healer_dashboard_url: data.welcome_emails?.healer_dashboard_url ?? defaultValues.welcomeEmails.healer_dashboard_url,
                         seeker_subject: data.welcome_emails?.seeker_subject ?? defaultValues.welcomeEmails.seeker_subject,
                         seeker_body: data.welcome_emails?.seeker_body ?? defaultValues.welcomeEmails.seeker_body,
                         healer_subject: data.welcome_emails?.healer_subject ?? defaultValues.welcomeEmails.healer_subject,
@@ -162,7 +165,8 @@ export function SettingsPage() {
     const onSubmit = async (data: SettingsFormValues) => {
         setIsSaving(true);
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/settings`, {
+            const apiUrl = (import.meta.env.VITE_API_URL || "http://localhost:5001").replace(/\/+$/, "");
+            const response = await fetch(`${apiUrl}/api/settings`, {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json",

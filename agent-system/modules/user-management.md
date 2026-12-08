@@ -22,7 +22,7 @@ The User Management module provides administration for the two core user populat
 1. **Healer Verification Management**: Inspect uploaded credentials, licenses, identity proof, and approve/reject verification status.
 2. **Seeker Activity Tracking**: View booking history, spent amount, open disputes, and account status.
 3. **Status Control & Soft Deletion**: Toggle active/suspended states and trigger account soft deletion.
-4. **Data Filtering & Export**: Search by name/email, filter by status or verification state, and export user lists to CSV/Excel.
+4. **Data Filtering, Organizing & Export**: Search by name/email/ID, filter by status, tier (Healers), or date range, organize/sort users via search bar controls and synced table headers (Name, Tier, Active Status, Price/Earned or Spent, Date) with ascending/descending toggle, and export organized user lists to CSV.
 
 ---
 

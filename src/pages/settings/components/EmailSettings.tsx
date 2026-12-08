@@ -144,21 +144,38 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
     });
 
     const adminEmail = watchedEmails?.admin_email || "ultrahealerz@gmail.com";
+    const seekerDashboardUrl = watchedEmails?.seeker_dashboard_url ?? "https://ultrahealers.com/dashboard";
+    const healerDashboardUrl = watchedEmails?.healer_dashboard_url ?? "https://ultrahealers.com/healer/dashboard";
     const seekerSubject = watchedEmails?.seeker_subject || "Welcome to Ultra Healers, {{name}} - Getting Started";
     const seekerBody = watchedEmails?.seeker_body || "";
     const healerSubject = watchedEmails?.healer_subject || "Welcome to Ultra Healers, {{name}} - Getting Started as a Practitioner";
     const healerBody = watchedEmails?.healer_body || "";
 
+    const apiUrl = (import.meta.env.VITE_API_URL || "http://localhost:5001").replace(/\/+$/, "");
+
+    const parseJsonResponse = async (response: Response) => {
+        const text = await response.text();
+        if (!text) {
+            throw new Error(`Empty response from server (HTTP ${response.status}). Ensure backend server is running at ${apiUrl}.`);
+        }
+        try {
+            return JSON.parse(text);
+        } catch {
+            throw new Error(`Invalid JSON response from server (HTTP ${response.status}).`);
+        }
+    };
+
     const handleSaveAdminEmail = async () => {
         setIsSavingAdminEmail(true);
         try {
-            const apiUrl = import.meta.env.VITE_API_URL || "";
             const response = await fetch(`${apiUrl}/api/settings`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     welcome_emails: {
                         admin_email: adminEmail,
+                        seeker_dashboard_url: seekerDashboardUrl.trim(),
+                        healer_dashboard_url: healerDashboardUrl.trim(),
                         seeker_subject: seekerSubject,
                         seeker_body: seekerBody,
                         healer_subject: healerSubject,
@@ -167,7 +184,7 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
                 }),
             });
 
-            const data = await response.json();
+            const data = await parseJsonResponse(response);
             if (response.ok && data.success) {
                 toast.success("Admin notification email saved successfully!");
                 if (onSave) {
@@ -187,13 +204,14 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
     const handleSaveTemplates = async () => {
         setIsSavingTemplates(true);
         try {
-            const apiUrl = import.meta.env.VITE_API_URL || "";
             const response = await fetch(`${apiUrl}/api/settings`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     welcome_emails: {
                         admin_email: adminEmail,
+                        seeker_dashboard_url: seekerDashboardUrl.trim(),
+                        healer_dashboard_url: healerDashboardUrl.trim(),
                         seeker_subject: seekerSubject,
                         seeker_body: seekerBody,
                         healer_subject: healerSubject,
@@ -202,7 +220,7 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
                 }),
             });
 
-            const data = await response.json();
+            const data = await parseJsonResponse(response);
             if (response.ok && data.success) {
                 toast.success("Welcome email templates and admin email saved successfully!");
                 if (onSave) {
@@ -227,7 +245,6 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
 
         setIsSendingTest(true);
         try {
-            const apiUrl = import.meta.env.VITE_API_URL || "";
             if (testRole === "admin") {
                 const response = await fetch(`${apiUrl}/api/notifications/test-admin-notification`, {
                     method: "POST",
@@ -239,7 +256,7 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
                         userId: "test-uid-123",
                     }),
                 });
-                const data = await response.json();
+                const data = await parseJsonResponse(response);
                 if (response.ok && data.success) {
                     toast.success(`Admin signup notification sent successfully to ${data.result?.recipient || adminEmail}!`);
                 } else {
@@ -256,7 +273,7 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
                     }),
                 });
 
-                const data = await response.json();
+                const data = await parseJsonResponse(response);
                 if (response.ok && data.success) {
                     toast.success(`Welcome email sent successfully to ${testRole} (${testEmail})!`);
                 } else {
@@ -280,7 +297,9 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
     const renderPreviewBody = (text: string, role: "seeker" | "healer") => {
         const sampleName = role === "healer" ? "Dr. Sarah Jenkins" : "Alex Morgan";
         const sampleEmail = testEmail || "alex@example.com";
-        const sampleUrl = role === "healer" ? "https://ultrahealers.com/healer/dashboard" : "https://ultrahealers.com/dashboard";
+        const sampleUrl = role === "healer"
+            ? (healerDashboardUrl.trim() || "https://ultrahealers.com/healer/dashboard")
+            : (seekerDashboardUrl.trim() || "https://ultrahealers.com/dashboard");
 
         let rendered = text
             .replace(/\{\{\s*name\s*\}\}/g, sampleName)
@@ -471,6 +490,35 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
                         {/* Seeker Welcome Email Settings */}
                         <TabsContent value="seeker" className="space-y-6 pt-4">
                             <div className="space-y-2">
+                                <Label className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+                                    Seeker Dashboard URL (<span className="font-mono normal-case text-[#01A3B4]">{"{{dashboardUrl}}"}</span>)
+                                </Label>
+                                {control ? (
+                                    <Controller
+                                        name="welcomeEmails.seeker_dashboard_url"
+                                        control={control}
+                                        render={({ field }) => (
+                                            <Input
+                                                {...field}
+                                                value={field.value ?? ""}
+                                                placeholder="https://ultrahealers.com/dashboard"
+                                                className="rounded-lg border-gray-200 dark:border-white/10 font-mono text-xs"
+                                            />
+                                        )}
+                                    />
+                                ) : (
+                                    <Input
+                                        defaultValue={seekerDashboardUrl}
+                                        placeholder="https://ultrahealers.com/dashboard"
+                                        className="rounded-lg border-gray-200 dark:border-white/10 font-mono text-xs"
+                                    />
+                                )}
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                    Used for <span className="font-mono">{"{{dashboardUrl}}"}</span> and the CTA button in seeker welcome emails. Leave blank to fall back to the server&apos;s <span className="font-mono">SEEKER_APP_URL</span>.
+                                </p>
+                            </div>
+
+                            <div className="space-y-2">
                                 <Label className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Seeker Welcome Email Subject</Label>
                                 {control ? (
                                     <Controller
@@ -547,6 +595,35 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
 
                         {/* Healer Welcome Email Settings */}
                         <TabsContent value="healer" className="space-y-6 pt-4">
+                            <div className="space-y-2">
+                                <Label className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+                                    Healer Dashboard URL (<span className="font-mono normal-case text-[#01A3B4]">{"{{dashboardUrl}}"}</span>)
+                                </Label>
+                                {control ? (
+                                    <Controller
+                                        name="welcomeEmails.healer_dashboard_url"
+                                        control={control}
+                                        render={({ field }) => (
+                                            <Input
+                                                {...field}
+                                                value={field.value ?? ""}
+                                                placeholder="https://ultrahealers.com/healer/dashboard"
+                                                className="rounded-lg border-gray-200 dark:border-white/10 font-mono text-xs"
+                                            />
+                                        )}
+                                    />
+                                ) : (
+                                    <Input
+                                        defaultValue={healerDashboardUrl}
+                                        placeholder="https://ultrahealers.com/healer/dashboard"
+                                        className="rounded-lg border-gray-200 dark:border-white/10 font-mono text-xs"
+                                    />
+                                )}
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                    Used for <span className="font-mono">{"{{dashboardUrl}}"}</span> and the CTA button in healer welcome emails. Leave blank to fall back to the server&apos;s <span className="font-mono">HEALER_APP_URL</span>.
+                                </p>
+                            </div>
+
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Healer Welcome Email Subject</Label>
                                 {control ? (
@@ -639,8 +716,14 @@ export function EmailSettings({ control, onSave }: EmailSettingsProps) {
                                 {renderPreviewBody(activeRole === "healer" ? healerBody : seekerBody, activeRole)}
                                 <div className="text-center pt-4">
                                     <a
-                                        href="#"
-                                        onClick={(e) => e.preventDefault()}
+                                        href={activeRole === "healer"
+                                            ? (healerDashboardUrl.trim() || "https://ultrahealers.com/healer/dashboard")
+                                            : (seekerDashboardUrl.trim() || "https://ultrahealers.com/dashboard")}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={activeRole === "healer"
+                                            ? (healerDashboardUrl.trim() || "https://ultrahealers.com/healer/dashboard")
+                                            : (seekerDashboardUrl.trim() || "https://ultrahealers.com/dashboard")}
                                         className="inline-block px-6 py-3 bg-[#01A3B4] text-white text-xs font-bold rounded-lg shadow"
                                     >
                                         {activeRole === "healer" ? "Set Up Your Practitioner Profile" : "Explore Healers & Services"}

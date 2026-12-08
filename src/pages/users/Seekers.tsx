@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { type ColumnDef } from "@tanstack/react-table"
-import { Download, MoreHorizontal, Search, X, TrendingUp, UserCheck } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, MoreHorizontal, Search, X, TrendingUp, UserCheck } from "lucide-react"
 import { Link } from "react-router-dom"
 import { DataTable } from "../../components/DataTable"
 import { Badge } from "../../components/ui/badge"
@@ -22,12 +22,31 @@ const formatDate = (value: string | null) => {
     return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString()
 }
 
+type SeekerSortField = "name" | "status" | "price" | "date"
+type SortDirection = "asc" | "desc"
+
+const STATUS_ORDER: Record<AdminSeeker["status"], number> = {
+    Active: 0,
+    Pending: 1,
+    Suspended: 2,
+    Deleted: 3,
+}
+
+const DEFAULT_SORT_DIR: Record<SeekerSortField, SortDirection> = {
+    name: "asc",
+    status: "asc",
+    price: "desc",
+    date: "desc",
+}
+
 export function Seekers() {
     const [data, setData] = useState<AdminSeeker[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [search, setSearch] = useState("")
     const [statusFilter, setStatusFilter] = useState<"" | "Active" | "Suspended" | "Pending" | "Deleted">("")
+    const [sortBy, setSortBy] = useState<SeekerSortField>("name")
+    const [sortDir, setSortDir] = useState<SortDirection>("asc")
     
     // Date Range Filters
     const [dateRange, setDateRange] = useState("All")
@@ -76,10 +95,68 @@ export function Seekers() {
         }
     }, [search, statusFilter, customStartDate, customEndDate])
 
+    const handleSortFieldChange = (field: SeekerSortField) => {
+        setSortBy(field)
+        setSortDir(DEFAULT_SORT_DIR[field])
+    }
+
+    const handleHeaderSort = (field: SeekerSortField) => {
+        if (sortBy === field) {
+            setSortDir((prev) => (prev === "asc" ? "desc" : "asc"))
+        } else {
+            setSortBy(field)
+            setSortDir(DEFAULT_SORT_DIR[field])
+        }
+    }
+
+    const renderSortIcon = (field: SeekerSortField) => {
+        if (sortBy !== field) return <ArrowUpDown className="h-3 w-3 opacity-50" />
+        return sortDir === "asc" ? <ArrowUp className="h-3 w-3 text-[#4318FF]" /> : <ArrowDown className="h-3 w-3 text-[#4318FF]" />
+    }
+
+    const sortedData = useMemo(() => {
+        const direction = sortDir === "asc" ? 1 : -1
+        return [...data].sort((a, b) => {
+            let cmp = 0
+            switch (sortBy) {
+                case "name":
+                    cmp = (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
+                    break
+                case "status":
+                    cmp = (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99)
+                    break
+                case "price":
+                    cmp = (a.totalSpent || 0) - (b.totalSpent || 0)
+                    break
+                case "date": {
+                    const aTime = a.joinedDate ? new Date(a.joinedDate).getTime() : NaN
+                    const bTime = b.joinedDate ? new Date(b.joinedDate).getTime() : NaN
+                    const aValid = !Number.isNaN(aTime)
+                    const bValid = !Number.isNaN(bTime)
+                    if (!aValid && !bValid) cmp = 0
+                    else if (!aValid) return 1
+                    else if (!bValid) return -1
+                    else cmp = aTime - bTime
+                    break
+                }
+            }
+            if (cmp !== 0) return cmp * direction
+            return (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
+        })
+    }, [data, sortBy, sortDir])
+
     const columns = useMemo<ColumnDef<AdminSeeker>[]>(() => [
         {
             accessorKey: "name",
-            header: "Name",
+            header: () => (
+                <button
+                    type="button"
+                    onClick={() => handleHeaderSort("name")}
+                    className="inline-flex items-center gap-1 uppercase hover:text-[#1b254b] dark:hover:text-white transition-colors"
+                >
+                    Name {renderSortIcon("name")}
+                </button>
+            ),
             cell: ({ row }) => {
                 const seeker = row.original
                 return (
@@ -96,7 +173,15 @@ export function Seekers() {
         },
         {
             accessorKey: "status",
-            header: "Status",
+            header: () => (
+                <button
+                    type="button"
+                    onClick={() => handleHeaderSort("status")}
+                    className="inline-flex items-center gap-1 uppercase hover:text-[#1b254b] dark:hover:text-white transition-colors"
+                >
+                    Status {renderSortIcon("status")}
+                </button>
+            ),
             cell: ({ row }) => {
                 const status = row.original.status
                 const baseClass = "font-bold uppercase text-[10px] px-2 py-0.5 rounded-full"
@@ -119,12 +204,30 @@ export function Seekers() {
         },
         {
             accessorKey: "totalSpent",
-            header: () => <div className="text-right">Total Spent</div>,
+            header: () => (
+                <div className="flex justify-end">
+                    <button
+                        type="button"
+                        onClick={() => handleHeaderSort("price")}
+                        className="inline-flex items-center gap-1 uppercase hover:text-[#1b254b] dark:hover:text-white transition-colors"
+                    >
+                        Total Spent {renderSortIcon("price")}
+                    </button>
+                </div>
+            ),
             cell: ({ row }) => <div className="text-right font-medium">{formatCurrency(row.original.totalSpent)}</div>,
         },
         {
             accessorKey: "joinedDate",
-            header: "Joined Date",
+            header: () => (
+                <button
+                    type="button"
+                    onClick={() => handleHeaderSort("date")}
+                    className="inline-flex items-center gap-1 uppercase hover:text-[#1b254b] dark:hover:text-white transition-colors"
+                >
+                    Joined Date {renderSortIcon("date")}
+                </button>
+            ),
             cell: ({ row }) => formatDate(row.original.joinedDate),
         },
         {
@@ -138,7 +241,7 @@ export function Seekers() {
                 </Button>
             ),
         },
-    ], [])
+    ], [sortBy, sortDir])
 
     const clearFilters = () => {
         setSearch("")
@@ -146,9 +249,11 @@ export function Seekers() {
         setDateRange("All")
         setCustomStartDate("")
         setCustomEndDate("")
+        setSortBy("name")
+        setSortDir("asc")
     }
 
-    const canClear = search || statusFilter || dateRange !== "All" || customStartDate || customEndDate
+    const canClear = search || statusFilter || dateRange !== "All" || customStartDate || customEndDate || sortBy !== "name" || sortDir !== "asc"
 
     return (
         <div className="space-y-6">
@@ -165,7 +270,7 @@ export function Seekers() {
                         variant="outline"
                         className="rounded-full"
                         onClick={() => {
-                            exportSeekersCsv(data)
+                            exportSeekersCsv(sortedData)
                             showToast("Seekers CSV exported.", "success")
                         }}
                         disabled={loading || data.length === 0}
@@ -193,8 +298,8 @@ export function Seekers() {
             </div>
 
             <div className="bg-white dark:bg-[#111C44] rounded-[24px] p-4 shadow-[0_10px_30px_0_rgba(11,20,55,0.06)] dark:shadow-none border border-transparent dark:border-white/5">
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto_180px_auto] items-center">
-                    <div className="relative">
+                <div className="flex flex-wrap gap-3 items-center">
+                    <div className="relative flex-1 min-w-[220px]">
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A3AED0]" />
                         <input
                             value={search}
@@ -226,6 +331,31 @@ export function Seekers() {
                         <option value="Deleted">Deleted</option>
                     </select>
 
+                    <div className="flex items-center gap-1.5">
+                        <select
+                            aria-label="Sort seekers by"
+                            value={sortBy}
+                            onChange={(e) => handleSortFieldChange(e.target.value as SeekerSortField)}
+                            className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        >
+                            <option value="name">Sort by: Name</option>
+                            <option value="status">Sort by: Active Status</option>
+                            <option value="price">Sort by: Price (Spent)</option>
+                            <option value="date">Sort by: Date</option>
+                        </select>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-11 w-11 rounded-xl shrink-0"
+                            onClick={() => setSortDir((prev) => (prev === "asc" ? "desc" : "asc"))}
+                            title={sortDir === "asc" ? "Ascending order (click to reverse)" : "Descending order (click to reverse)"}
+                            aria-label="Toggle sort direction"
+                        >
+                            {sortDir === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+                        </Button>
+                    </div>
+
                     <Button type="button" variant="ghost" onClick={clearFilters} disabled={!canClear}>
                         <X className="h-4 w-4" />
                         Clear
@@ -247,7 +377,7 @@ export function Seekers() {
                         No signups in this range
                     </div>
                 ) : (
-                    <DataTable columns={columns} data={data} />
+                    <DataTable columns={columns} data={sortedData} />
                 )}
             </div>
         </div>

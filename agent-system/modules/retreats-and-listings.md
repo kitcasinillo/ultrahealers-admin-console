@@ -20,7 +20,7 @@ The Retreats & Listings module allows administrators to inspect, moderate, appro
 ## ⚡ Features & UI Workflows
 1. **Multi-Step Approval Queue**: Review submitted retreat details (title, description, itinerary, location, pricing, capacity, images).
 2. **Approval / Rejection Dialog**: Approve listing for public search or reject with structured feedback notes sent to the Healer.
-3. **Status Toggle**: Temporarily unpublish or archive listings.
+3. **Status Toggle & Soft Delete / Restore**: Temporarily hide/unpublish, soft-delete (with active/unfinished booking guard and optional reason), or restore listings and retreats while keeping historical booking records and enrollments viewable. Deleted items are hidden from default list views and filterable via the `Deleted` status.
 4. **Enrollment Inspection**: View current seeker bookings and capacity utilization per retreat.
 
 ---
@@ -28,14 +28,21 @@ The Retreats & Listings module allows administrators to inspect, moderate, appro
 ## ⚖️ Business Rules & Safeguards
 - Published retreats cannot have their base price modified if active paid bookings exist.
 - Rejection of a retreat requires an administrative rationale entry in `admin_audit_logs`.
+- Session listings and retreats cannot be deleted if they have any active or unfinished booking (`HTTP 409 Conflict`). Deletion uses soft-delete (`status: 'deleted'`, `is_deleted: true`, `previous_status` preserved) so historical bookings remain viewable and items can be restored.
 
 ---
 
 ## 🔌 API Endpoints & Data Model
-- `GET /api/v1/admin/retreats` – Fetch list of retreats.
-- `GET /api/v1/admin/retreats/:id` – Fetch retreat details & enrolled seekers.
-- `POST /api/v1/admin/retreats/:id/approve` – Approve retreat listing.
-- `POST /api/v1/admin/retreats/:id/reject` – Reject retreat with feedback reason.
+- `GET /api/listings` – List session listings (hides `Deleted` by default unless `status=Deleted`).
+- `GET /api/listings/:id` – Fetch listing detail with `activeBookingCount`, `canDelete`, and historical bookings.
+- `PATCH /api/listings/:id/status` – Update listing status (blocked on deleted listings until restored).
+- `DELETE /api/listings/:id` – Soft-delete listing (returns `409 Conflict` if active/unfinished bookings exist).
+- `PATCH /api/listings/:id/restore` – Restore soft-deleted listing to its `previous_status` (fallback `hidden`).
+- `GET /api/admin/retreats` – Fetch list of retreats (hides `deleted` by default unless `status` includes `deleted`).
+- `GET /api/admin/retreats/:id` – Fetch retreat details, `activeBookingCount`, `canDelete`, & enrolled seekers.
+- `PATCH /api/admin/retreats/:id/approve` – Approve retreat listing.
+- `DELETE /api/admin/retreats/:id` – Soft-delete retreat (checks both `bookings` and `retreat_bookings`; returns `409` if active/unfinished bookings exist).
+- `PATCH /api/admin/retreats/:id/restore` – Restore soft-deleted retreat to its `previous_status` (fallback `inactive`).
 
 ---
 

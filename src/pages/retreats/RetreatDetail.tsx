@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react"
-import { useParams, Link } from "react-router-dom"
+import { useParams, Link, useNavigate } from "react-router-dom"
 import {
+    AlertTriangle,
+    Archive,
     ChevronLeft,
     Calendar,
     MapPin,
@@ -10,14 +12,19 @@ import {
     Clock,
     UserCircle,
     Image as ImageIcon,
-    Mail
+    Mail,
+    RotateCcw,
+    Trash2
 } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Badge } from "../../components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table"
 import { StatusBadge, type StatusType } from "../../components/StatusBadge"
-import { buildRetreatMessageAll, getRetreatById, updateRetreatFields, updateRetreatStatus, approveRetreat } from "../../lib/retreats"
+import { ConfirmModal } from "../../components/ConfirmModal"
+import { buildRetreatMessageAll, deleteRetreat, getRetreatById, permanentDeleteRetreat, restoreRetreat, updateRetreatFields, updateRetreatStatus, approveRetreat } from "../../lib/retreats"
+import { logAdminAction } from "../../lib/audit"
+import { useAdminAuth } from "../../contexts/AdminAuthContext"
 import { Skeleton } from "../../components/ui/skeleton"
 import { Avatar, AvatarFallback } from "../../components/ui/avatar"
 import { useToast } from "../../contexts/ToastContext"
@@ -34,12 +41,18 @@ const toSafeNumber = (value: unknown) => {
 }
 
 export default function RetreatDetail() {
+    const { user: admin } = useAdminAuth()
     const { id } = useParams<{ id: string }>()
+    const navigate = useNavigate()
     const { showToast } = useToast()
     const [retreat, setRetreat] = useState<any>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [isActionLoading, setIsActionLoading] = useState(false)
     const [isEditOpen, setIsEditOpen] = useState(false)
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+    const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false)
+    const [isPermanentDeleteModalOpen, setIsPermanentDeleteModalOpen] = useState(false)
+    const [deleteReason, setDeleteReason] = useState("")
     const [messageDraft, setMessageDraft] = useState({ subject: "", message: "" })
     const [editForm, setEditForm] = useState({
         title: "",
@@ -171,6 +184,107 @@ export default function RetreatDetail() {
         }
     }
 
+    const handleDeleteConfirm = async () => {
+        if (!id || !retreat) return
+        try {
+            setIsActionLoading(true)
+            await deleteRetreat(id, {
+                reason: deleteReason.trim() || undefined,
+                deletedBy: admin?.email || admin?.uid || undefined,
+            })
+
+            if (admin) {
+                await logAdminAction({
+                    adminId: admin.uid,
+                    adminEmail: admin.email || "unknown",
+                    action: "DELETE_RETREAT",
+                    module: "Retreats",
+                    targetId: id,
+                    targetName: String(retreat.title || id),
+                    changes: {
+                        previousStatus: retreat.status,
+                        newStatus: "deleted",
+                        reason: deleteReason.trim() || null,
+                    },
+                })
+            }
+
+            setIsDeleteModalOpen(false)
+            setDeleteReason("")
+            showToast("Retreat deleted. Historical enrollment records remain viewable.")
+            fetchData(id)
+        } catch (error: any) {
+            console.error("Delete retreat failed:", error)
+            showToast(error?.response?.data?.error || error?.message || "Failed to delete retreat", "error")
+        } finally {
+            setIsActionLoading(false)
+        }
+    }
+
+    const handleRestoreConfirm = async () => {
+        if (!id || !retreat) return
+        try {
+            setIsActionLoading(true)
+            const res = await restoreRetreat(id, admin?.email || admin?.uid || undefined)
+
+            if (admin) {
+                await logAdminAction({
+                    adminId: admin.uid,
+                    adminEmail: admin.email || "unknown",
+                    action: "RESTORE_RETREAT",
+                    module: "Retreats",
+                    targetId: id,
+                    targetName: String(retreat.title || id),
+                    changes: {
+                        previousStatus: "deleted",
+                        newStatus: res?.data?.status || "inactive",
+                    },
+                })
+            }
+
+            setIsRestoreModalOpen(false)
+            showToast(`Retreat restored to ${res?.data?.status || "inactive"}.`)
+            fetchData(id)
+        } catch (error: any) {
+            console.error("Restore retreat failed:", error)
+            showToast(error?.response?.data?.error || error?.message || "Failed to restore retreat", "error")
+        } finally {
+            setIsActionLoading(false)
+        }
+    }
+
+    const handlePermanentDeleteConfirm = async () => {
+        if (!id || !retreat) return
+        try {
+            setIsActionLoading(true)
+            await permanentDeleteRetreat(id)
+
+            if (admin) {
+                await logAdminAction({
+                    adminId: admin.uid,
+                    adminEmail: admin.email || "unknown",
+                    action: "PERMANENT_DELETE_RETREAT",
+                    module: "Retreats",
+                    targetId: id,
+                    targetName: String(retreat.title || id),
+                    changes: {
+                        previousStatus: "deleted",
+                        permanentlyDeleted: true,
+                    },
+                })
+            }
+
+            setIsPermanentDeleteModalOpen(false)
+            showToast("Retreat permanently deleted. Historical booking records remain intact.")
+            navigate("/retreats", { replace: true })
+        } catch (error: any) {
+            console.error("Permanent delete retreat failed:", error)
+            showToast(error?.response?.data?.error || error?.message || "Failed to permanently delete retreat", "error")
+        } finally {
+            setIsActionLoading(false)
+        }
+    }
+
     if (isLoading) {
         return (
             <div className="space-y-6">
@@ -197,10 +311,12 @@ export default function RetreatDetail() {
     const safePrice = toSafeNumber(retreat.price)
     const safeRevenue = toSafeNumber(retreat.revenue) || (safeBookedSpots * safePrice)
     const fillRate = safeCapacity > 0 ? (safeBookedSpots / safeCapacity) * 100 : 0
+    const isDeleted = retreat.status === "deleted"
+    const activeBookingCount = toSafeNumber(retreat.activeBookingCount)
 
     return (
         <div className="space-y-6 pb-12">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-3">
                 <Button variant="ghost" asChild className="rounded-full -ml-3 text-[#A3AED0]">
                     <Link to="/retreats" className="flex items-center gap-2">
                         <ChevronLeft className="h-5 w-5" />
@@ -208,33 +324,97 @@ export default function RetreatDetail() {
                     </Link>
                 </Button>
                 <div className="flex items-center gap-3 flex-wrap justify-end">
-                    <Button variant="outline" asChild className="rounded-full border-[#E2E8F0]">
-                        <a href={`https://retreats.ultrahealers.com/retreat/${encodeURIComponent(retreat.id || id || "")}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
-                            <ExternalLink className="h-4 w-4" />
-                            View Public Listing
-                        </a>
-                    </Button>
-                    <Button variant="outline" onClick={() => setIsEditOpen(true)} className="rounded-full border-[#E2E8F0]">
-                        Edit Fields
-                    </Button>
-                    {retreat.status === "pending_review" && (
-                        <Button onClick={handleApprove} disabled={isActionLoading} className="rounded-full bg-green-600 hover:bg-green-700 text-white font-bold px-6">
-                            Approve Retreat
-                        </Button>
+                    {!isDeleted ? (
+                        <>
+                            <Button variant="outline" asChild className="rounded-full border-[#E2E8F0]">
+                                <a href={`https://retreats.ultrahealers.com/retreat/${encodeURIComponent(retreat.id || id || "")}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                                    <ExternalLink className="h-4 w-4" />
+                                    View Public Listing
+                                </a>
+                            </Button>
+                            <Button variant="outline" onClick={() => setIsEditOpen(true)} className="rounded-full border-[#E2E8F0]">
+                                Edit Fields
+                            </Button>
+                            {retreat.status === "pending_review" && (
+                                <Button onClick={handleApprove} disabled={isActionLoading} className="rounded-full bg-green-600 hover:bg-green-700 text-white font-bold px-6">
+                                    Approve Retreat
+                                </Button>
+                            )}
+                            <Button variant="outline" onClick={handleMarkFinished} disabled={isActionLoading} className="rounded-full font-bold px-6">
+                                Mark as Finished
+                            </Button>
+                            <Button
+                                variant={retreat.status === "active" ? "secondary" : "default"}
+                                onClick={handleToggleStatus}
+                                disabled={isActionLoading}
+                                className="rounded-full font-bold px-6"
+                            >
+                                {retreat.status === "active" ? "Deactivate" : "Activate"}
+                            </Button>
+                            <Button
+                                variant="destructive"
+                                onClick={() => setIsDeleteModalOpen(true)}
+                                disabled={isActionLoading || activeBookingCount > 0}
+                                title={activeBookingCount > 0 ? `Cannot delete: ${activeBookingCount} active or unfinished booking(s)` : "Delete this retreat"}
+                                className="rounded-full font-bold px-5"
+                            >
+                                <Trash2 className="h-4 w-4 mr-1.5" />
+                                Delete Retreat
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button
+                                variant="outline"
+                                onClick={() => setIsRestoreModalOpen(true)}
+                                disabled={isActionLoading}
+                                className="rounded-full font-bold px-6"
+                            >
+                                <RotateCcw className="h-4 w-4 mr-1.5" />
+                                Restore Retreat
+                            </Button>
+                            <Button
+                                variant="destructive"
+                                onClick={() => setIsPermanentDeleteModalOpen(true)}
+                                disabled={isActionLoading}
+                                className="rounded-full font-bold px-5"
+                            >
+                                <Trash2 className="h-4 w-4 mr-1.5" />
+                                Delete Permanently
+                            </Button>
+                        </>
                     )}
-                    <Button variant="outline" onClick={handleMarkFinished} disabled={isActionLoading} className="rounded-full font-bold px-6">
-                        Mark as Finished
-                    </Button>
-                    <Button
-                        variant={retreat.status === "active" ? "destructive" : "default"}
-                        onClick={handleToggleStatus}
-                        disabled={isActionLoading}
-                        className="rounded-full font-bold px-6"
-                    >
-                        {retreat.status === "active" ? "Deactivate" : "Activate"}
-                    </Button>
                 </div>
             </div>
+
+            {isDeleted && (
+                <div className="rounded-2xl border border-zinc-300 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900/60 px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300 flex items-start gap-3">
+                    <Archive className="h-5 w-5 shrink-0 mt-0.5 text-zinc-500" />
+                    <div className="space-y-1">
+                        <p className="font-semibold">This retreat has been deleted and is hidden from Seekers and Healers.</p>
+                        <p className="text-xs text-muted-foreground">
+                            Historical enrollment and revenue records remain viewable below.
+                            {retreat.deletedAt ? ` Deleted on ${formatDate(retreat.deletedAt)}` : ""}
+                            {retreat.deletedBy ? ` by ${retreat.deletedBy}` : ""}
+                            {retreat.deletedReason ? ` — Reason: ${retreat.deletedReason}` : ""}
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {!isDeleted && activeBookingCount > 0 && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200 flex items-start gap-3">
+                    <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <div>
+                        <p className="font-semibold">
+                            Deletion disabled: {activeBookingCount} active or unfinished booking{activeBookingCount === 1 ? "" : "s"} found.
+                        </p>
+                        <p className="text-xs opacity-90">
+                            All bookings for this retreat must be completed, cancelled, or refunded before it can be deleted.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
@@ -457,6 +637,58 @@ export default function RetreatDetail() {
                     </div>
                 </div>
             )}
+
+            <ConfirmModal
+                isOpen={isDeleteModalOpen}
+                onClose={() => {
+                    setIsDeleteModalOpen(false)
+                    setDeleteReason("")
+                }}
+                onConfirm={handleDeleteConfirm}
+                title="Delete Retreat"
+                description="This retreat will be hidden from Seekers, Healers, and default admin views. Historical enrollment records and revenue metrics will remain viewable, and you can restore it later."
+                confirmText="Delete Retreat"
+                variant="destructive"
+                requiredConfirmText="DELETE"
+                isLoading={isActionLoading}
+            >
+                <div className="space-y-1.5">
+                    <label htmlFor="delete-retreat-detail-reason" className="text-xs font-medium text-muted-foreground">
+                        Reason for deletion (optional)
+                    </label>
+                    <textarea
+                        id="delete-retreat-detail-reason"
+                        rows={3}
+                        value={deleteReason}
+                        onChange={(e) => setDeleteReason(e.target.value)}
+                        placeholder="e.g., Cancelled by host, duplicate retreat, policy violation..."
+                        className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-background px-3 py-2 text-sm outline-none focus:border-[#4318FF]"
+                    />
+                </div>
+            </ConfirmModal>
+
+            <ConfirmModal
+                isOpen={isRestoreModalOpen}
+                onClose={() => setIsRestoreModalOpen(false)}
+                onConfirm={handleRestoreConfirm}
+                title="Restore Retreat"
+                description="Restore this retreat back to its previous status? It will reappear in active management views."
+                confirmText="Restore Retreat"
+                variant="default"
+                isLoading={isActionLoading}
+            />
+
+            <ConfirmModal
+                isOpen={isPermanentDeleteModalOpen}
+                onClose={() => setIsPermanentDeleteModalOpen(false)}
+                onConfirm={handlePermanentDeleteConfirm}
+                title="Permanently Delete Retreat?"
+                description="This action cannot be undone. The retreat listing document will be permanently removed from the database. Existing historical booking records will remain intact."
+                confirmText="Delete Permanently"
+                variant="destructive"
+                requiredConfirmText="DELETE"
+                isLoading={isActionLoading}
+            />
         </div>
     )
 }

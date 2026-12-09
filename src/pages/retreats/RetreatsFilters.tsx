@@ -54,6 +54,7 @@ export function RetreatsFilters({ filters, setFilters, onClear, pendingCount }: 
                             <SelectItem value="draft">Draft</SelectItem>
                             <SelectItem value="full">Full</SelectItem>
                             <SelectItem value="pending_review">Pending Review</SelectItem>
+                            <SelectItem value="deleted">Deleted</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>

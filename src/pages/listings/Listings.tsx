@@ -47,7 +47,7 @@ export function Listings() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [search, setSearch] = useState(searchParams.get("search") || "")
-    const [statusFilter, setStatusFilter] = useState<"" | "Active" | "Pending" | "Rejected" | "Hidden">("")
+    const [statusFilter, setStatusFilter] = useState<"" | "Active" | "Pending" | "Rejected" | "Hidden" | "Deleted">("")
     const { showToast } = useToast()
 
     useEffect(() => {
@@ -120,6 +120,14 @@ export function Listings() {
             header: "Status",
             cell: ({ row }) => {
                 const status = row.original.status
+                if (status === "Deleted") {
+                    return (
+                        <Badge className="bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
+                            Deleted
+                        </Badge>
+                    )
+                }
+
                 let variant: "default" | "secondary" | "destructive" | "outline" = "default"
 
                 switch (status) {
@@ -229,6 +237,7 @@ export function Listings() {
                         <option value="Pending">Pending</option>
                         <option value="Rejected">Rejected</option>
                         <option value="Hidden">Hidden</option>
+                        <option value="Deleted">Deleted</option>
                     </select>
 
                     <Button type="button" variant="ghost" onClick={clearFilters} disabled={!search && !statusFilter}>

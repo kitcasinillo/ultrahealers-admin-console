@@ -1,7 +1,7 @@
 import { Badge } from "./ui/badge";
 import { cn } from "@/lib/utils";
 
-export type StatusType = "active" | "inactive" | "draft" | "full" | "pending_review";
+export type StatusType = "active" | "inactive" | "draft" | "full" | "pending_review" | "deleted";
 
 interface StatusBadgeProps {
     status: StatusType;
@@ -33,6 +33,11 @@ const statusMap: Record<StatusType, { label: string; variant: "default" | "secon
         label: "Pending Review",
         variant: "outline",
         className: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800",
+    },
+    deleted: {
+        label: "Deleted",
+        variant: "secondary",
+        className: "bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700",
     },
 };
 

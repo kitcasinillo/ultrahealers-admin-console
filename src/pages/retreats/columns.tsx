@@ -7,6 +7,7 @@ import {
     Eye,
     Edit,
     Trash2,
+    RotateCcw,
     CheckCircle,
     UserCircle,
     MapPin
@@ -42,6 +43,8 @@ export type Retreat = {
 interface ColumnProps {
     onApprove: (id: string) => void;
     onDelete: (id: string) => void;
+    onRestore: (id: string) => void;
+    onPermanentDelete: (id: string) => void;
     onToggleStatus: (id: string, currentStatus: string) => void;
     onEdit: (id: string) => void;
     onMarkFinished: (id: string) => void;
@@ -52,7 +55,7 @@ const toSafeNumber = (value: unknown) => {
     return Number.isFinite(n) ? n : 0
 }
 
-export const getColumns = ({ onApprove, onDelete, onToggleStatus, onEdit, onMarkFinished }: ColumnProps): ColumnDef<Retreat>[] => [
+export const getColumns = ({ onApprove, onDelete, onRestore, onPermanentDelete, onToggleStatus, onEdit, onMarkFinished }: ColumnProps): ColumnDef<Retreat>[] => [
     {
         accessorKey: "hostName",
         header: "Host/Healer",
@@ -204,31 +207,53 @@ export const getColumns = ({ onApprove, onDelete, onToggleStatus, onEdit, onMark
                                     <span className="font-semibold text-sm">View Details</span>
                                 </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onEdit(retreat.id)} className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer">
-                                <Edit className="h-4 w-4 text-[#A3AED0]" />
-                                <span className="font-semibold text-sm">Edit Fields</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                onClick={() => onToggleStatus(retreat.id, retreat.status)}
-                                className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer"
-                            >
-                                <Activity className="h-4 w-4 text-[#A3AED0]" />
-                                <span className="font-semibold text-sm">
-                                    {retreat.status === "active" ? "Deactivate" : "Activate"}
-                                </span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onMarkFinished(retreat.id)} className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer">
-                                <CheckCircle className="h-4 w-4 text-[#A3AED0]" />
-                                <span className="font-semibold text-sm">Mark as Finished</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator className="bg-gray-100 dark:bg-white/5 mx-1" />
-                            <DropdownMenuItem
-                                onClick={() => onDelete(retreat.id)}
-                                className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10"
-                            >
-                                <Trash2 className="h-4 w-4" />
-                                <span className="font-semibold text-sm">Delete Retreat</span>
-                            </DropdownMenuItem>
+                            {retreat.status === "deleted" ? (
+                                <>
+                                    <DropdownMenuSeparator className="bg-gray-100 dark:bg-white/5 mx-1" />
+                                    <DropdownMenuItem
+                                        onClick={() => onRestore(retreat.id)}
+                                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/10"
+                                    >
+                                        <RotateCcw className="h-4 w-4" />
+                                        <span className="font-semibold text-sm">Restore Retreat</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={() => onPermanentDelete(retreat.id)}
+                                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/10"
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                        <span className="font-semibold text-sm">Delete Permanently</span>
+                                    </DropdownMenuItem>
+                                </>
+                            ) : (
+                                <>
+                                    <DropdownMenuItem onClick={() => onEdit(retreat.id)} className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer">
+                                        <Edit className="h-4 w-4 text-[#A3AED0]" />
+                                        <span className="font-semibold text-sm">Edit Fields</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={() => onToggleStatus(retreat.id, retreat.status)}
+                                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer"
+                                    >
+                                        <Activity className="h-4 w-4 text-[#A3AED0]" />
+                                        <span className="font-semibold text-sm">
+                                            {retreat.status === "active" ? "Deactivate" : "Activate"}
+                                        </span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => onMarkFinished(retreat.id)} className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer">
+                                        <CheckCircle className="h-4 w-4 text-[#A3AED0]" />
+                                        <span className="font-semibold text-sm">Mark as Finished</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator className="bg-gray-100 dark:bg-white/5 mx-1" />
+                                    <DropdownMenuItem
+                                        onClick={() => onDelete(retreat.id)}
+                                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10"
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                        <span className="font-semibold text-sm">Delete Retreat</span>
+                                    </DropdownMenuItem>
+                                </>
+                            )}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>

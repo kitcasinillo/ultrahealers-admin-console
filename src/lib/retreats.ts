@@ -45,6 +45,12 @@ export interface Retreat {
     longDescription?: string;
     createdAt?: string | null;
     updatedAt?: string | null;
+    deletedAt?: string | null;
+    deletedBy?: string | null;
+    deletedReason?: string | null;
+    previousStatus?: string | null;
+    activeBookingCount?: number;
+    canDelete?: boolean;
     enrollments?: RetreatEnrollment[];
 }
 
@@ -115,8 +121,25 @@ export const buildRetreatMessageAll = async (id: string, payload: RetreatMessage
     return response.data?.data;
 };
 
-export const deleteRetreat = async (id: string) => {
-    const response = await api.delete(`/api/admin/retreats/${id}`);
+export const deleteRetreat = async (id: string, options: { reason?: string; deletedBy?: string } = {}) => {
+    const response = await api.delete(`/api/admin/retreats/${id}`, {
+        data: {
+            reason: options.reason || undefined,
+            deletedBy: options.deletedBy || undefined,
+        },
+    });
+    return response.data;
+};
+
+export const restoreRetreat = async (id: string, restoredBy?: string) => {
+    const response = await api.patch(`/api/admin/retreats/${id}/restore`, {
+        restoredBy: restoredBy || undefined,
+    });
+    return response.data;
+};
+
+export const permanentDeleteRetreat = async (id: string) => {
+    const response = await api.delete(`/api/admin/retreats/${id}/permanent`);
     return response.data;
 };
 
@@ -129,7 +152,8 @@ export const exportRetreats = async (filters: RetreatFilters): Promise<Blob> => 
         draft: 'Draft',
         full: 'Full',
         finished: 'Finished',
-        pending_review: 'Pending Review'
+        pending_review: 'Pending Review',
+        deleted: 'Deleted'
     };
 
     const headers = [

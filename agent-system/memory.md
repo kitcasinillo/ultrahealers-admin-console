@@ -96,6 +96,18 @@ This file persists key architectural discoveries, long-term project context, and
   - `backend-server` exposes `bookingPerks` in `retreatController.js`, `adminListingsController.js`, and `adminRetreatsController.js`.
   - Displayed on `seeker-app` (`ListingDetail.jsx`, `RetreatDetail.jsx`), `retreats-app` (`RetreatCard.tsx`, `RetreatDetail.tsx`), and `ultrahealers-admin-console` (`ListingDetail.tsx`, `RetreatDetail.tsx`).
 
+### MEM-009: Admin Soft-Delete & Restore for Listings and Retreats
+- **Date Recorded**: 2026-12-08
+- **Source**: Feature Implementation
+- **Importance Level**: High
+- **Tags**: `[listings, retreats, soft-delete, restore, booking-validation, audit-log]`
+- **Summary**: Implemented soft-delete and restore for both session listings (`listings`) and retreats (`retreat_listings`) with active/unfinished booking validation and historical record preservation.
+- **Full Context**:
+  - Shared `backend-server/utils/bookingStatus.js` (`isActiveOrUnfinishedBooking`) blocks deletion with `HTTP 409` whenever non-terminal bookings exist (checking both `bookings` and `retreat_bookings` for retreats).
+  - Soft-delete stores `previous_status`, `status: 'deleted'`, `is_deleted: true`, `deleted_at`, `deleted_by`, and `deleted_reason`; restore endpoints (`PATCH /api/listings/:id/restore` and `PATCH /api/admin/retreats/:id/restore`) reinstate prior status.
+  - Default list views hide deleted items unless explicitly filtering by `Deleted`/`deleted`; `healer-app` filters out deleted items from `getHealerListings` and `getHealerRetreats`; `seeker-app` already restricts to `status === 'active'`.
+  - Admin Console (`ListingDetail.tsx`, `RetreatDetail.tsx`, `RetreatsPage.tsx`) shows active-booking warnings, archived banners, reason-enabled delete confirmation, restore dialogs, and logs `DELETE_LISTING`, `RESTORE_LISTING`, `DELETE_RETREAT`, and `RESTORE_RETREAT` to `admin_audit_logs`.
+
 ---
 
 ## 📥 Template for New Entries

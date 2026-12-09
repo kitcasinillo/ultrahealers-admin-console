@@ -7,10 +7,14 @@ import {
     getRetreats,
     approveRetreat,
     deleteRetreat,
+    restoreRetreat,
+    permanentDeleteRetreat,
     updateRetreatStatus,
     exportRetreats,
     updateRetreatFields
 } from "../../lib/retreats"
+import { logAdminAction } from "../../lib/audit"
+import { useAdminAuth } from "../../contexts/AdminAuthContext"
 import { ConfirmModal } from "../../components/ConfirmModal"
 import { Info } from "lucide-react"
 import { Skeleton } from "../../components/ui/skeleton"
@@ -41,13 +45,17 @@ const emptyEditState = {
 const isoDateForInput = (value?: string | null) => value ? String(value).slice(0, 10) : ""
 
 export default function RetreatsPage() {
+    const { user: admin } = useAdminAuth()
     const { showToast } = useToast()
     const [data, setData] = useState<Retreat[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [filters, setFilters] = useState<any>(DEFAULT_FILTERS)
     const [summary, setSummary] = useState<any>({ total: 0, pending: 0, active: 0, finished: 0 })
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+    const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false)
+    const [isPermanentDeleteModalOpen, setIsPermanentDeleteModalOpen] = useState(false)
     const [selectedRetreatId, setSelectedRetreatId] = useState<string | null>(null)
+    const [deleteReason, setDeleteReason] = useState("")
     const [isActionLoading, setIsActionLoading] = useState(false)
     const [isEditModalOpen, setIsEditModalOpen] = useState(false)
     const [editingRetreat, setEditingRetreat] = useState<Retreat | null>(null)
@@ -87,20 +95,119 @@ export default function RetreatsPage() {
 
     const handleDeleteClick = (id: string) => {
         setSelectedRetreatId(id)
+        setDeleteReason("")
         setIsDeleteModalOpen(true)
     }
 
     const handleConfirmDelete = async () => {
         if (!selectedRetreatId) return
+        const target = data.find((r) => r.id === selectedRetreatId)
         try {
             setIsActionLoading(true)
-            await deleteRetreat(selectedRetreatId)
+            await deleteRetreat(selectedRetreatId, {
+                reason: deleteReason.trim() || undefined,
+                deletedBy: admin?.email || admin?.uid || undefined,
+            })
+
+            if (admin) {
+                await logAdminAction({
+                    adminId: admin.uid,
+                    adminEmail: admin.email || "unknown",
+                    action: "DELETE_RETREAT",
+                    module: "Retreats",
+                    targetId: selectedRetreatId,
+                    targetName: target?.title || selectedRetreatId,
+                    changes: {
+                        previousStatus: target?.status || "unknown",
+                        newStatus: "deleted",
+                        reason: deleteReason.trim() || null,
+                    },
+                })
+            }
+
             setIsDeleteModalOpen(false)
-            showToast("Retreat deleted successfully")
+            setDeleteReason("")
+            showToast("Retreat deleted. Historical booking records remain viewable.")
             fetchData()
-        } catch (error) {
+        } catch (error: any) {
             console.error("Failed to delete retreat:", error)
-            showToast("Failed to delete retreat", "error")
+            showToast(error?.response?.data?.error || error?.message || "Failed to delete retreat", "error")
+        } finally {
+            setIsActionLoading(false)
+        }
+    }
+
+    const handleRestoreClick = (id: string) => {
+        setSelectedRetreatId(id)
+        setIsRestoreModalOpen(true)
+    }
+
+    const handlePermanentDeleteClick = (id: string) => {
+        setSelectedRetreatId(id)
+        setIsPermanentDeleteModalOpen(true)
+    }
+
+    const handleConfirmPermanentDelete = async () => {
+        if (!selectedRetreatId) return
+        const target = data.find((r) => r.id === selectedRetreatId)
+        try {
+            setIsActionLoading(true)
+            await permanentDeleteRetreat(selectedRetreatId)
+
+            if (admin) {
+                await logAdminAction({
+                    adminId: admin.uid,
+                    adminEmail: admin.email || "unknown",
+                    action: "PERMANENT_DELETE_RETREAT",
+                    module: "Retreats",
+                    targetId: selectedRetreatId,
+                    targetName: target?.title || selectedRetreatId,
+                    changes: {
+                        previousStatus: "deleted",
+                        permanentlyDeleted: true,
+                    },
+                })
+            }
+
+            setIsPermanentDeleteModalOpen(false)
+            showToast("Retreat permanently deleted. Historical booking records remain intact.")
+            fetchData()
+        } catch (error: any) {
+            console.error("Failed to permanently delete retreat:", error)
+            showToast(error?.response?.data?.error || error?.message || "Failed to permanently delete retreat", "error")
+        } finally {
+            setIsActionLoading(false)
+        }
+    }
+
+    const handleConfirmRestore = async () => {
+        if (!selectedRetreatId) return
+        const target = data.find((r) => r.id === selectedRetreatId)
+        try {
+            setIsActionLoading(true)
+            const res = await restoreRetreat(selectedRetreatId, admin?.email || admin?.uid || undefined)
+
+            if (admin) {
+                await logAdminAction({
+                    adminId: admin.uid,
+                    adminEmail: admin.email || "unknown",
+                    action: "RESTORE_RETREAT",
+                    module: "Retreats",
+                    targetId: selectedRetreatId,
+                    targetName: target?.title || selectedRetreatId,
+                    changes: {
+                        previousStatus: "deleted",
+                        newStatus: res?.data?.status || "inactive",
+                    },
+                })
+            }
+
+            setIsRestoreModalOpen(false)
+            showToast(`Retreat restored to ${res?.data?.status || "inactive"}.`)
+            fetchData()
+        } catch (error: any) {
+            console.error("Failed to restore retreat:", error)
+            showToast(error?.response?.data?.error || error?.message || "Failed to restore retreat", "error")
         } finally {
             setIsActionLoading(false)
         }
@@ -200,6 +307,8 @@ export default function RetreatsPage() {
     const columns = useMemo(() => getColumns({
         onApprove: handleApprove,
         onDelete: handleDeleteClick,
+        onRestore: handleRestoreClick,
+        onPermanentDelete: handlePermanentDeleteClick,
         onToggleStatus: handleToggleStatus,
         onEdit: handleEditOpen,
         onMarkFinished: handleMarkFinished,
@@ -256,10 +365,52 @@ export default function RetreatsPage() {
 
             <ConfirmModal
                 isOpen={isDeleteModalOpen}
-                onClose={() => setIsDeleteModalOpen(false)}
+                onClose={() => {
+                    setIsDeleteModalOpen(false)
+                    setDeleteReason("")
+                }}
                 onConfirm={handleConfirmDelete}
                 title="Delete Retreat?"
-                description="This action cannot be undone. This listing will be permanently removed from the platform."
+                description="This retreat will be hidden from Seekers, Healers, and default admin views. Historical booking records remain viewable, and you can restore it later."
+                confirmText="Delete Retreat"
+                requiredConfirmText="DELETE"
+                isLoading={isActionLoading}
+            >
+                <div className="space-y-1.5">
+                    <label htmlFor="delete-retreat-reason" className="text-xs font-medium text-muted-foreground">
+                        Reason for deletion (optional)
+                    </label>
+                    <textarea
+                        id="delete-retreat-reason"
+                        rows={3}
+                        value={deleteReason}
+                        onChange={(e) => setDeleteReason(e.target.value)}
+                        placeholder="e.g., Cancelled by host, duplicate retreat, policy violation..."
+                        className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-background px-3 py-2 text-sm outline-none focus:border-[#4318FF]"
+                    />
+                </div>
+            </ConfirmModal>
+
+            <ConfirmModal
+                isOpen={isRestoreModalOpen}
+                onClose={() => setIsRestoreModalOpen(false)}
+                onConfirm={handleConfirmRestore}
+                title="Restore Retreat?"
+                description="Restore this retreat back to its previous status? It will reappear in active management views."
+                confirmText="Restore Retreat"
+                variant="default"
+                isLoading={isActionLoading}
+            />
+
+            <ConfirmModal
+                isOpen={isPermanentDeleteModalOpen}
+                onClose={() => setIsPermanentDeleteModalOpen(false)}
+                onConfirm={handleConfirmPermanentDelete}
+                title="Permanently Delete Retreat?"
+                description="This action cannot be undone. The retreat listing document will be permanently removed from the database. Existing historical booking records will remain intact."
+                confirmText="Delete Permanently"
+                variant="destructive"
+                requiredConfirmText="DELETE"
                 isLoading={isActionLoading}
             />
 

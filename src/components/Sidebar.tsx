@@ -5,13 +5,14 @@ import { cn } from "@/lib/utils";
 import { DISPUTES_UPDATED_EVENT, hasOpenDisputes } from "@/lib/disputes";
 import { RED_FLAGS_UPDATED_EVENT, hasOpenRedFlags } from "@/lib/redFlags";
 import { FEEDBACK_UPDATED_EVENT, hasNewFeedback } from "@/lib/feedback";
+import { HEALER_VERIFICATIONS_UPDATED_EVENT, getPendingVerificationHealersCount } from "@/lib/users";
 
 interface SidebarProps {
     isMobileOpen?: boolean;
     onClose?: () => void;
 }
 
-function SidebarContent({ onClose, hasOpenDisputes: showOpenDisputeBadge, hasOpenRedFlags: showOpenRedFlagsBadge, hasNewFeedback: showNewFeedbackBadge }: { onClose?: () => void; hasOpenDisputes?: boolean; hasOpenRedFlags?: boolean; hasNewFeedback?: boolean }) {
+function SidebarContent({ onClose, hasOpenDisputes: showOpenDisputeBadge, hasOpenRedFlags: showOpenRedFlagsBadge, hasNewFeedback: showNewFeedbackBadge, pendingVerificationsCount = 0 }: { onClose?: () => void; hasOpenDisputes?: boolean; hasOpenRedFlags?: boolean; hasNewFeedback?: boolean; pendingVerificationsCount?: number }) {
     const handleNavClick = () => {
         if (onClose) {
             onClose();
@@ -68,6 +69,14 @@ function SidebarContent({ onClose, hasOpenDisputes: showOpenDisputeBadge, hasOpe
                                 <>
                                     <UserCircle className={cn("h-5 w-5 transition-colors", isActive ? "text-[#4318FF] dark:text-white" : "text-[#A3AED0] group-hover:text-[#4318FF] dark:group-hover:text-white")} />
                                     <span>Healers</span>
+                                    {pendingVerificationsCount > 0 && (
+                                        <span
+                                            title={`${pendingVerificationsCount} healer account${pendingVerificationsCount === 1 ? "" : "s"} pending verification review`}
+                                            className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-white text-[11px] font-bold shadow-sm"
+                                        >
+                                            {pendingVerificationsCount > 99 ? "99+" : pendingVerificationsCount}
+                                        </span>
+                                    )}
                                     {isActive && <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-9 bg-[#4318FF] dark:bg-[#01A3B4] rounded-l-full" />}
                                 </>
                             )}
@@ -496,6 +505,7 @@ export function Sidebar({ isMobileOpen = false, onClose }: SidebarProps) {
     const [openDisputesExist, setOpenDisputesExist] = useState(false);
     const [openRedFlagsExist, setOpenRedFlagsExist] = useState(false);
     const [newFeedbackExist, setNewFeedbackExist] = useState(false);
+    const [pendingVerificationsCount, setPendingVerificationsCount] = useState(0);
 
     useEffect(() => {
         let mounted = true;
@@ -515,20 +525,29 @@ export function Sidebar({ isMobileOpen = false, onClose }: SidebarProps) {
             if (mounted) setNewFeedbackExist(hasNew);
         };
 
+        const checkPendingVerifications = async () => {
+            const count = await getPendingVerificationHealersCount();
+            if (mounted) setPendingVerificationsCount(count);
+        };
+
         checkOpenDisputes();
         checkOpenRedFlags();
         checkNewFeedback();
+        checkPendingVerifications();
         const intervalId = window.setInterval(() => {
             checkOpenDisputes();
             checkOpenRedFlags();
             checkNewFeedback();
+            checkPendingVerifications();
         }, 60_000);
         window.addEventListener(DISPUTES_UPDATED_EVENT, checkOpenDisputes);
         window.addEventListener(RED_FLAGS_UPDATED_EVENT, checkOpenRedFlags);
         window.addEventListener(FEEDBACK_UPDATED_EVENT, checkNewFeedback);
+        window.addEventListener(HEALER_VERIFICATIONS_UPDATED_EVENT, checkPendingVerifications);
         window.addEventListener("focus", checkOpenDisputes);
         window.addEventListener("focus", checkOpenRedFlags);
         window.addEventListener("focus", checkNewFeedback);
+        window.addEventListener("focus", checkPendingVerifications);
 
         return () => {
             mounted = false;
@@ -536,9 +555,11 @@ export function Sidebar({ isMobileOpen = false, onClose }: SidebarProps) {
             window.removeEventListener(DISPUTES_UPDATED_EVENT, checkOpenDisputes);
             window.removeEventListener(RED_FLAGS_UPDATED_EVENT, checkOpenRedFlags);
             window.removeEventListener(FEEDBACK_UPDATED_EVENT, checkNewFeedback);
+            window.removeEventListener(HEALER_VERIFICATIONS_UPDATED_EVENT, checkPendingVerifications);
             window.removeEventListener("focus", checkOpenDisputes);
             window.removeEventListener("focus", checkOpenRedFlags);
             window.removeEventListener("focus", checkNewFeedback);
+            window.removeEventListener("focus", checkPendingVerifications);
         };
     }, []);
 
@@ -546,7 +567,12 @@ export function Sidebar({ isMobileOpen = false, onClose }: SidebarProps) {
         <>
             {/* Desktop persistent sidebar */}
             <aside className="w-[290px] bg-white dark:bg-[#111C44] flex-col h-full hidden md:flex z-20 shrink-0 border-r border-gray-100 dark:border-white/5">
-                <SidebarContent hasOpenDisputes={openDisputesExist} hasOpenRedFlags={openRedFlagsExist} hasNewFeedback={newFeedbackExist} />
+                <SidebarContent
+                    hasOpenDisputes={openDisputesExist}
+                    hasOpenRedFlags={openRedFlagsExist}
+                    hasNewFeedback={newFeedbackExist}
+                    pendingVerificationsCount={pendingVerificationsCount}
+                />
             </aside>
 
             {/* Mobile slide-over drawer overlay */}
@@ -567,7 +593,13 @@ export function Sidebar({ isMobileOpen = false, onClose }: SidebarProps) {
                         >
                             <X className="h-5 w-5" />
                         </button>
-                        <SidebarContent onClose={onClose} hasOpenDisputes={openDisputesExist} hasOpenRedFlags={openRedFlagsExist} hasNewFeedback={newFeedbackExist} />
+                        <SidebarContent
+                            onClose={onClose}
+                            hasOpenDisputes={openDisputesExist}
+                            hasOpenRedFlags={openRedFlagsExist}
+                            hasNewFeedback={newFeedbackExist}
+                            pendingVerificationsCount={pendingVerificationsCount}
+                        />
                     </aside>
                 </div>
             )}

@@ -1,5 +1,7 @@
 import api from './api';
 
+export type HealerVerificationStatus = 'unverified' | 'pending_review' | 'verified' | 'rejected';
+
 export type AdminHealer = {
   id: string;
   name: string;
@@ -7,6 +9,10 @@ export type AdminHealer = {
   subscription: 'Free' | 'Premium';
   status: 'Active' | 'Suspended' | 'Pending' | 'Deleted';
   verified?: boolean;
+  verificationStatus?: HealerVerificationStatus;
+  verificationSubmittedAt?: string | null;
+  verifiedAt?: string | null;
+  verificationReason?: string | null;
   totalEarned: number;
   joinedDate: string | null;
   avatarUrl?: string;
@@ -96,6 +102,7 @@ export type UserListFilters = {
   q?: string;
   status?: '' | 'Active' | 'Suspended' | 'Pending' | 'Deleted';
   subscription?: '' | 'Free' | 'Premium';
+  verificationStatus?: '' | HealerVerificationStatus;
   startDate?: string;
   endDate?: string;
 };
@@ -112,6 +119,7 @@ export async function fetchHealers(filters: UserListFilters = {}): Promise<Users
       q: filters.q || undefined,
       status: filters.status || undefined,
       subscription: filters.subscription || undefined,
+      verificationStatus: filters.verificationStatus || undefined,
       startDate: filters.startDate || undefined,
       endDate: filters.endDate || undefined,
     },
@@ -187,15 +195,43 @@ export type VerificationUpdateResult = {
   verified: boolean;
   verificationStatus: 'verified' | 'unverified';
   reason?: string | null;
-  authSynced: boolean;
+  authSynced?: boolean;
+  emailSent?: boolean;
+  emailError?: string | null;
   updatedAt: string;
 };
 
-export async function updateHealerVerification(id: string, verified: boolean, reason?: string) {
-  const { data } = await api.patch<{ success: boolean; data: VerificationUpdateResult }>(`/api/users/healers/${id}/verification`, {
-    verified,
-    reason: reason || null,
-  });
+export const HEALER_VERIFICATIONS_UPDATED_EVENT = 'uh:healer-verifications-updated';
+
+export function notifyHealerVerificationsUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(HEALER_VERIFICATIONS_UPDATED_EVENT));
+  }
+}
+
+export async function getPendingVerificationHealersCount(): Promise<number> {
+  try {
+    const res = await fetchHealers({ verificationStatus: 'pending_review' });
+    return res.results.filter((h) => h.status !== 'Deleted').length;
+  } catch {
+    return 0;
+  }
+}
+
+export async function updateHealerVerification(
+  id: string,
+  statusOrVerified: boolean | HealerVerificationStatus,
+  reason?: string
+) {
+  const payload =
+    typeof statusOrVerified === 'boolean'
+      ? { verified: statusOrVerified, reason: reason || null }
+      : { status: statusOrVerified, verified: statusOrVerified === 'verified', reason: reason || null };
+  const { data } = await api.patch<{ success: boolean; data: VerificationUpdateResult }>(
+    `/api/users/healers/${id}/verification`,
+    payload
+  );
+  notifyHealerVerificationsUpdated();
   return data.data;
 }
 

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react"
 import { type ColumnDef } from "@tanstack/react-table"
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, MoreHorizontal, Search, X, TrendingUp, UserCheck } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, MoreHorizontal, Search, X, TrendingUp, UserCheck, ShieldAlert } from "lucide-react"
 import { Link } from "react-router-dom"
 import { DataTable } from "../../components/DataTable"
 import { Badge } from "../../components/ui/badge"
 import { Button } from "../../components/ui/button"
 import { useToast } from "../../contexts/ToastContext"
 import { exportHealersCsv } from "../../lib/userExports"
-import { fetchHealers, type AdminHealer } from "../../lib/users"
+import { fetchHealers, getPendingVerificationHealersCount, type AdminHealer, type HealerVerificationStatus } from "../../lib/users"
 import { StatsCard } from "../../components/StatsCard"
 import { DateRangePicker } from "../../components/common"
 
@@ -52,6 +52,7 @@ export function Healers() {
     const [search, setSearch] = useState("")
     const [statusFilter, setStatusFilter] = useState<"" | "Active" | "Suspended" | "Pending" | "Deleted">("")
     const [subscriptionFilter, setSubscriptionFilter] = useState<"" | "Free" | "Premium">("")
+    const [verificationFilter, setVerificationFilter] = useState<"" | HealerVerificationStatus>("")
     const [sortBy, setSortBy] = useState<HealerSortField>("name")
     const [sortDir, setSortDir] = useState<SortDirection>("asc")
     
@@ -63,6 +64,15 @@ export function Healers() {
     // Summary Metrics
     const [totalCount, setTotalCount] = useState(0)
     const [newSignups, setNewSignups] = useState(0)
+    const [pendingVerificationCount, setPendingVerificationCount] = useState(0)
+
+    useEffect(() => {
+        let mounted = true
+        getPendingVerificationHealersCount().then((count) => {
+            if (mounted) setPendingVerificationCount(count)
+        })
+        return () => { mounted = false }
+    }, [data])
     
     const { showToast } = useToast()
 
@@ -78,6 +88,7 @@ export function Healers() {
                         q: search,
                         status: statusFilter,
                         subscription: subscriptionFilter,
+                        verificationStatus: verificationFilter,
                         startDate: customStartDate,
                         endDate: customEndDate,
                     })
@@ -101,7 +112,7 @@ export function Healers() {
             mounted = false
             clearTimeout(timeout)
         }
-    }, [search, statusFilter, subscriptionFilter, customStartDate, customEndDate])
+    }, [search, statusFilter, subscriptionFilter, verificationFilter, customStartDate, customEndDate])
 
     const handleSortFieldChange = (field: HealerSortField) => {
         setSortBy(field)
@@ -234,6 +245,24 @@ export function Healers() {
             },
         },
         {
+            id: "verification",
+            header: "Verification",
+            cell: ({ row }) => {
+                const vStatus = row.original.verificationStatus || (row.original.verified ? "verified" : "unverified")
+                const baseClass = "font-bold uppercase text-[10px] px-2.5 py-0.5 rounded-full border shadow-none"
+                if (vStatus === "verified") {
+                    return <Badge className={`${baseClass} bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800`}>Verified</Badge>
+                }
+                if (vStatus === "pending_review") {
+                    return <Badge className={`${baseClass} bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-900/20 dark:text-cyan-300 dark:border-cyan-800`}>Pending Review</Badge>
+                }
+                if (vStatus === "rejected") {
+                    return <Badge className={`${baseClass} bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800`}>Rejected</Badge>
+                }
+                return <Badge className={`${baseClass} bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800`}>Unverified</Badge>
+            },
+        },
+        {
             accessorKey: "totalEarned",
             header: () => (
                 <div className="flex justify-end">
@@ -278,6 +307,7 @@ export function Healers() {
         setSearch("")
         setStatusFilter("")
         setSubscriptionFilter("")
+        setVerificationFilter("")
         setDateRange("All")
         setCustomStartDate("")
         setCustomEndDate("")
@@ -285,7 +315,7 @@ export function Healers() {
         setSortDir("asc")
     }
 
-    const canClear = search || statusFilter || subscriptionFilter || dateRange !== "All" || customStartDate || customEndDate || sortBy !== "name" || sortDir !== "asc"
+    const canClear = search || statusFilter || subscriptionFilter || verificationFilter || dateRange !== "All" || customStartDate || customEndDate || sortBy !== "name" || sortDir !== "asc"
 
     return (
         <div className="space-y-6">
@@ -329,6 +359,25 @@ export function Healers() {
                 />
             </div>
 
+            {pendingVerificationCount > 0 && verificationFilter !== "pending_review" && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-700/60 dark:bg-amber-950/30 px-5 py-3.5 shadow-sm">
+                    <div className="flex items-center gap-3">
+                        <ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+                            {pendingVerificationCount} healer account{pendingVerificationCount === 1 ? "" : "s"} pending verification review.
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setVerificationFilter("pending_review")}
+                        className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl shrink-0"
+                    >
+                        Review Pending ({pendingVerificationCount})
+                    </Button>
+                </div>
+            )}
+
             <div className="bg-white dark:bg-[#111C44] rounded-[24px] p-4 shadow-[0_10px_30px_0_rgba(11,20,55,0.06)] dark:shadow-none border border-transparent dark:border-white/5">
                 <div className="flex flex-wrap gap-3 items-center">
                     <div className="relative flex-1 min-w-[220px]">
@@ -371,6 +420,19 @@ export function Healers() {
                         <option value="">All tiers</option>
                         <option value="Free">Free</option>
                         <option value="Premium">Premium</option>
+                    </select>
+
+                    <select
+                        aria-label="Filter by verification status"
+                        value={verificationFilter}
+                        onChange={(e) => setVerificationFilter(e.target.value as typeof verificationFilter)}
+                        className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    >
+                        <option value="">All verification</option>
+                        <option value="pending_review">Pending Review</option>
+                        <option value="verified">Verified</option>
+                        <option value="unverified">Unverified</option>
+                        <option value="rejected">Rejected</option>
                     </select>
 
                     <div className="flex items-center gap-1.5">

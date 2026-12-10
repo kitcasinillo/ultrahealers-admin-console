@@ -49,6 +49,7 @@ export function HealerDetail() {
     const [deleteModalOpen, setDeleteModalOpen] = useState(false)
     const [deleteReason, setDeleteReason] = useState("")
     const [verifyModalOpen, setVerifyModalOpen] = useState(false)
+    const [verifyTargetStatus, setVerifyTargetStatus] = useState<"verified" | "rejected" | "unverified">("verified")
     const [verifyReason, setVerifyReason] = useState("")
     const [permanentDeleteModalOpen, setPermanentDeleteModalOpen] = useState(false)
     const [permanentConfirmText, setPermanentConfirmText] = useState("")
@@ -169,16 +170,30 @@ export function HealerDetail() {
     const handleVerificationConfirm = async () => {
         if (!id || !data) return
 
-        const currentVerified = Boolean(data.verified)
-        const nextVerified = !currentVerified
+        const previousStatus = data.verificationStatus || (data.verified ? "verified" : "unverified")
         const reason = verifyReason.trim() || undefined
 
         try {
             setSaving(true)
-            const result = await updateHealerVerification(id, nextVerified, reason)
+            const result = await updateHealerVerification(id, verifyTargetStatus, reason)
 
-            setData((prev) => prev ? { ...prev, verified: result.verified } : prev)
-            showToast(nextVerified ? "Healer account verified." : "Healer account marked as unverified.", "success")
+            setData((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          verified: result.verified,
+                          verificationStatus: (result.verificationStatus as typeof prev.verificationStatus) || verifyTargetStatus,
+                          verificationReason: result.reason ?? null,
+                      }
+                    : prev
+            )
+            const label =
+                verifyTargetStatus === "verified"
+                    ? "Healer account approved & verified."
+                    : verifyTargetStatus === "rejected"
+                      ? "Healer verification rejected."
+                      : "Healer account marked as unverified."
+            showToast(result.emailSent ? `${label} Notification email sent.` : label, "success")
             setVerifyModalOpen(false)
             setVerifyReason("")
 
@@ -186,14 +201,19 @@ export function HealerDetail() {
                 logAdminAction({
                     adminId: admin.uid,
                     adminEmail: admin.email || "unknown",
-                    action: nextVerified ? "VERIFY_HEALER" : "UNVERIFY_HEALER",
+                    action:
+                        verifyTargetStatus === "verified"
+                            ? "VERIFY_HEALER"
+                            : verifyTargetStatus === "rejected"
+                              ? "REJECT_HEALER_VERIFICATION"
+                              : "UNVERIFY_HEALER",
                     module: "Healers",
                     targetId: id,
                     targetName: data.name,
                     reason,
                     changes: {
-                        previousVerified: currentVerified,
-                        newVerified: result.verified,
+                        previousVerificationStatus: previousStatus,
+                        newVerificationStatus: verifyTargetStatus,
                     },
                 }).catch((logErr) => console.error("Audit log failed:", logErr))
             }
@@ -276,27 +296,58 @@ export function HealerDetail() {
                             Messaging feature will be available soon.
                         </div>
                     </div>
-                    <Button
-                        variant="outline"
-                        type="button"
-                        onClick={() => {
-                            setVerifyReason("")
-                            setVerifyModalOpen(true)
-                        }}
-                        disabled={loading || saving || !data || data?.status === "Deleted"}
-                    >
-                        {data?.verified ? (
+                    {(() => {
+                        const vStatus = data?.verificationStatus || (data?.verified ? "verified" : "unverified")
+                        if (vStatus === "verified") {
+                            return (
+                                <Button
+                                    variant="outline"
+                                    type="button"
+                                    onClick={() => {
+                                        setVerifyTargetStatus("unverified")
+                                        setVerifyReason("")
+                                        setVerifyModalOpen(true)
+                                    }}
+                                    disabled={loading || saving || !data || data?.status === "Deleted"}
+                                >
+                                    <ShieldOff className="h-4 w-4 mr-1.5" />
+                                    Unverify
+                                </Button>
+                            )
+                        }
+                        return (
                             <>
-                                <ShieldOff className="h-4 w-4 mr-1.5" />
-                                Unverify
+                                <Button
+                                    variant="default"
+                                    type="button"
+                                    onClick={() => {
+                                        setVerifyTargetStatus("verified")
+                                        setVerifyReason("")
+                                        setVerifyModalOpen(true)
+                                    }}
+                                    disabled={loading || saving || !data || data?.status === "Deleted"}
+                                >
+                                    <ShieldCheck className="h-4 w-4 mr-1.5" />
+                                    {vStatus === "pending_review" ? "Approve Verification" : "Verify Account"}
+                                </Button>
+                                {vStatus === "pending_review" && (
+                                    <Button
+                                        variant="outline"
+                                        type="button"
+                                        onClick={() => {
+                                            setVerifyTargetStatus("rejected")
+                                            setVerifyReason("")
+                                            setVerifyModalOpen(true)
+                                        }}
+                                        disabled={loading || saving || !data || data?.status === "Deleted"}
+                                    >
+                                        <ShieldOff className="h-4 w-4 mr-1.5" />
+                                        Reject
+                                    </Button>
+                                )}
                             </>
-                        ) : (
-                            <>
-                                <ShieldCheck className="h-4 w-4 mr-1.5" />
-                                Verify
-                            </>
-                        )}
-                    </Button>
+                        )
+                    })()}
                     <Button
                         variant={data?.status === "Suspended" ? "outline" : "destructive"}
                         type="button"
@@ -380,14 +431,41 @@ export function HealerDetail() {
                                     {data.status}
                                 </Badge>
                                 <Badge variant={data.subscription === "Premium" ? "default" : "secondary"}>{data.subscription}{data.subscription === "Premium" ? " 🏅" : ""}</Badge>
-                                <Badge className={`font-bold uppercase text-[10px] px-2 py-0.5 rounded-full border ${
-                                    data.verified
-                                        ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800"
-                                        : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800"
-                                }`}>
-                                    {data.verified ? "Verified" : "Unverified"}
-                                </Badge>
+                                {(() => {
+                                    const vStatus = data.verificationStatus || (data.verified ? "verified" : "unverified")
+                                    const vClass =
+                                        vStatus === "verified"
+                                            ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800"
+                                            : vStatus === "pending_review"
+                                              ? "bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-900/20 dark:text-cyan-300 dark:border-cyan-800"
+                                              : vStatus === "rejected"
+                                                ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800"
+                                                : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800"
+                                    const vLabel =
+                                        vStatus === "verified"
+                                            ? "Verified"
+                                            : vStatus === "pending_review"
+                                              ? "Pending Review"
+                                              : vStatus === "rejected"
+                                                ? "Rejected"
+                                                : "Unverified"
+                                    return (
+                                        <Badge className={`font-bold uppercase text-[10px] px-2 py-0.5 rounded-full border ${vClass}`}>
+                                            {vLabel}
+                                        </Badge>
+                                    )
+                                })()}
                             </div>
+                            {data.verificationSubmittedAt && !data.verified && (
+                                <p className="text-xs text-muted-foreground mt-2">
+                                    Verification submitted {formatDate(data.verificationSubmittedAt)}
+                                </p>
+                            )}
+                            {data.verificationReason && !data.verified && (
+                                <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                                    Note: {data.verificationReason}
+                                </p>
+                            )}
 
                             <div className="mt-6 space-y-3 text-sm text-left border-t pt-6">
                                 <div className="flex items-center gap-3">
@@ -877,24 +955,36 @@ export function HealerDetail() {
                 <DialogContent className="sm:max-w-[440px] rounded-[24px]">
                     <DialogHeader>
                         <DialogTitle className="text-xl font-bold">
-                            {data?.verified ? "Unverify Healer Account" : "Verify Healer Account"}
+                            {verifyTargetStatus === "verified"
+                                ? (data?.verificationStatus === "pending_review" ? "Approve Healer Verification" : "Verify Healer Account")
+                                : verifyTargetStatus === "rejected"
+                                  ? "Reject Healer Verification"
+                                  : "Revoke Healer Verification"}
                         </DialogTitle>
                         <DialogDescription className="text-[#A3AED0]">
-                            {data?.verified
-                                ? `Mark ${data?.name || "this healer"} as unverified? Their verified badge and verification status will be revoked.`
-                                : `Manually verify ${data?.name || "this healer"}? Their account will be marked as verified.`}
+                            {verifyTargetStatus === "verified"
+                                ? `Approve and verify ${data?.name || "this healer"}? Their profile and active listings will become visible and bookable by seekers, and they will receive a confirmation email.`
+                                : verifyTargetStatus === "rejected"
+                                  ? `Reject ${data?.name || "this healer"}'s verification request? They will receive an email with your feedback so they can update their profile and resubmit.`
+                                  : `Mark ${data?.name || "this healer"} as unverified? Their verified badge will be removed and their profile will be hidden from seeker searches until re-verified.`}
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-2 py-2">
                         <label htmlFor="healer-verify-reason" className="text-sm font-medium block">
-                            Reason (optional)
+                            {verifyTargetStatus === "rejected" ? "Feedback / Reason (recommended)" : "Reason (optional)"}
                         </label>
                         <input
                             id="healer-verify-reason"
                             type="text"
                             value={verifyReason}
                             onChange={(e) => setVerifyReason(e.target.value)}
-                            placeholder={data?.verified ? "e.g. Credentials expired or under review" : "e.g. Manual ID & credential check passed"}
+                            placeholder={
+                                verifyTargetStatus === "verified"
+                                    ? "e.g. Profile and credentials reviewed"
+                                    : verifyTargetStatus === "rejected"
+                                      ? "e.g. Please upload a clearer credential or add more bio details"
+                                      : "e.g. Credentials expired or under review"
+                            }
                             disabled={saving}
                             className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-blue-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                         />
@@ -909,12 +999,18 @@ export function HealerDetail() {
                             Cancel
                         </Button>
                         <Button
-                            variant={data?.verified ? "destructive" : "default"}
+                            variant={verifyTargetStatus === "verified" ? "default" : "destructive"}
                             onClick={handleVerificationConfirm}
                             disabled={saving}
                             className="rounded-xl font-bold"
                         >
-                            {saving ? "Saving..." : data?.verified ? "Unverify Account" : "Verify Account"}
+                            {saving
+                                ? "Saving..."
+                                : verifyTargetStatus === "verified"
+                                  ? (data?.verificationStatus === "pending_review" ? "Approve & Verify" : "Verify Account")
+                                  : verifyTargetStatus === "rejected"
+                                    ? "Reject Verification"
+                                    : "Revoke Verification"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

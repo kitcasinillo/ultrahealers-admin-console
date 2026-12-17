@@ -122,8 +122,13 @@ export function CampaignEditor() {
                     setSendOption(data.scheduledAt ? 'later' : 'immediate')
                     if (data.scheduledAt) {
                         const dateObj = new Date(data.scheduledAt)
-                        setSendDate(dateObj.toISOString().split('T')[0])
-                        setSendTime(dateObj.toTimeString().split(' ')[0].slice(0, 5))
+                        if (!Number.isNaN(dateObj.getTime())) {
+                            const yyyy = dateObj.getFullYear()
+                            const mm = String(dateObj.getMonth() + 1).padStart(2, '0')
+                            const dd = String(dateObj.getDate()).padStart(2, '0')
+                            setSendDate(`${yyyy}-${mm}-${dd}`)
+                            setSendTime(dateObj.toTimeString().split(' ')[0].slice(0, 5))
+                        }
                     }
                     setCampaignId(data.id)
                 })

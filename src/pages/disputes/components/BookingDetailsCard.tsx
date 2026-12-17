@@ -49,9 +49,16 @@ export default function BookingDetailsCard({ dispute }: { dispute: DisputeDetail
            
            <div className="grid grid-cols-2 text-sm border-b border-slate-100 pb-4">
              <span className="text-slate-500 font-medium">Seeker</span>
-             <Link to={`/users/seekers/${dispute.seekerId}`} className="text-blue-600 hover:text-blue-800 hover:underline text-right font-medium">
-               {dispute.seekerName}
-             </Link>
+             {dispute.seekerAccountStatus === 'deleted' ? (
+               <span className="text-right font-medium text-slate-700">
+                 {dispute.seekerName || 'Deleted Account'}{' '}
+                 <span className="text-xs font-semibold text-red-600">(Deleted Account)</span>
+               </span>
+             ) : (
+               <Link to={`/users/seekers/${dispute.seekerId}`} className="text-blue-600 hover:text-blue-800 hover:underline text-right font-medium">
+                 {dispute.seekerName || 'Unknown Seeker'}
+               </Link>
+             )}
            </div>
 
            {/* Financials block */}

@@ -103,6 +103,7 @@ export function SeekerDetail() {
                         module: "Seekers",
                         targetId: id,
                         targetName: data.name || "Unknown Seeker",
+                        reason: reason || undefined,
                         changes: {
                             previousStatus: currentStatus,
                             newStatus: result.status
@@ -566,9 +567,9 @@ export function SeekerDetail() {
                         <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
                             <p className="font-semibold mb-1">Warning: Permanent Data Loss</p>
                             <ul className="list-disc pl-5 space-y-1 text-xs">
-                                <li>The user account, profile, and login credentials will be permanently removed.</li>
-                                <li>Any associated listings and retreats will also be permanently deleted.</li>
-                                <li>This account cannot be restored once permanently deleted.</li>
+                                <li>If this user holds only the Seeker role, their profile and login credentials will be permanently removed.</li>
+                                <li>If this user also holds a Healer role, only the Seeker role will be removed while their Healer profile and listings are preserved.</li>
+                                <li>This role cannot be restored once permanently deleted.</li>
                             </ul>
                         </div>
                         <div className="space-y-2">

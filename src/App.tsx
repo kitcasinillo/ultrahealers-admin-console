@@ -52,6 +52,7 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/unsubscribe" element={<UnsubscribePage />} />
 
           <Route path="/" element={<AdminGuard />}>
           <Route path="/" element={<AdminLayout />}>
@@ -94,7 +95,6 @@ function App() {
             <Route path="campaigns/:id" element={<CampaignDetail />} />
             <Route path="campaigns/templates" element={<Templates />} />
             <Route path="campaigns/unsubscribes" element={<UnsubscribeList />} />
-            <Route path="unsubscribe" element={<UnsubscribePage />} />
             
             <Route path="reports">
               <Route index element={<Navigate to="overview" replace />} />

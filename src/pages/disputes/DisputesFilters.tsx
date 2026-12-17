@@ -102,7 +102,7 @@ export function DisputesFilters({ filters, setFilters, summary }: DisputesFilter
           <DropdownMenuContent className="w-48">
             <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {['open', 'in_review', 'resolved_refunded', 'resolved_partial_refund', 'resolved_credit', 'denied'].map(s => (
+            {['open', 'in_review', 'resolved', 'resolved_refunded', 'resolved_partial_refund', 'resolved_credit', 'denied'].map(s => (
               <DropdownMenuCheckboxItem 
                 key={s} 
                 checked={filters.status.includes(s)}

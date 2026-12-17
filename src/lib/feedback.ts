@@ -192,15 +192,19 @@ export function exportFeedbackCsv(items: FeedbackItem[]): Blob {
     "Admin Notes",
   ];
 
-  const escapeCsv = (val: string | null | undefined) =>
-    `"${String(val || "").replace(/"/g, '""')}"`;
+  // Neutralize CSV formula injection (CWE-1236) and escape quotes
+  const escapeCsv = (val: string | null | undefined) => {
+    const raw = String(val ?? "");
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
 
   const rows = [headers.join(",")];
   for (const item of items) {
     rows.push(
       [
         escapeCsv(item.id),
-        escapeCsv(new Date(item.createdAt).toLocaleString()),
+        escapeCsv(item.createdAt ? new Date(item.createdAt).toISOString() : ""),
         escapeCsv(FEEDBACK_CATEGORY_LABELS[item.category] || item.category),
         escapeCsv(FEEDBACK_IMPACT_LABELS[item.impact] || item.impact),
         escapeCsv(FEEDBACK_STATUS_LABELS[item.status] || item.status),
@@ -217,5 +221,5 @@ export function exportFeedbackCsv(items: FeedbackItem[]): Blob {
     );
   }
 
-  return new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+  return new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
 }

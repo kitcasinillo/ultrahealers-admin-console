@@ -35,9 +35,11 @@ export type AdminSeeker = {
 
 export type AdminBookingSummary = {
   id: string;
+  bookingType?: 'session' | 'retreat';
   listingId: string | null;
   title: string;
   status: string;
+  paymentStatus?: string | null;
   amount: number;
   currency: string;
   sessionDate: string | null;
@@ -85,6 +87,7 @@ export type AdminHealerDetail = AdminHealer & {
   experience?: HealerExperience | Array<Record<string, unknown>> | null;
   stripeAccountId: string;
   stripeStatus: string;
+  totalBookings?: number;
   recentBookings: AdminBookingSummary[];
   rawProfile?: Record<string, unknown>;
 };
@@ -193,7 +196,7 @@ export type VerificationUpdateResult = {
   id: string;
   role: 'healer' | 'seeker';
   verified: boolean;
-  verificationStatus: 'verified' | 'unverified';
+  verificationStatus: 'verified' | 'unverified' | 'rejected' | 'pending_review';
   reason?: string | null;
   authSynced?: boolean;
   emailSent?: boolean;

@@ -49,11 +49,11 @@ export function Login() {
     const [successMessage, setSuccessMessage] = useState("");
     const [isLoading, setIsLoading] = useState(false);
 
-    const { user, loading } = useAdminAuth();
+    const { user, loading, isAdmin } = useAdminAuth();
     const navigate = useNavigate();
     const location = useLocation();
 
-    if (!loading && user) {
+    if (!loading && user && isAdmin) {
         const from = (location.state as any)?.from?.pathname || "/dashboard";
         return <Navigate to={from} replace />;
     }

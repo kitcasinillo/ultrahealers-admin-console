@@ -45,9 +45,15 @@ export function RedFlagsPage() {
 
   // Filters
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Modals
   const [selectedAlert, setSelectedAlert] = useState<RedFlagAlert | null>(null);
@@ -61,7 +67,7 @@ export function RedFlagsPage() {
         status: statusFilter,
         severity: severityFilter,
         category: categoryFilter,
-        search,
+        search: debouncedSearch,
       });
       setAlerts(res.alerts);
       setSummary(res.summary);
@@ -71,7 +77,7 @@ export function RedFlagsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, severityFilter, categoryFilter, search, showToast]);
+  }, [statusFilter, severityFilter, categoryFilter, debouncedSearch, showToast]);
 
   useEffect(() => {
     fetchAlerts();

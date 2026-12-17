@@ -8,7 +8,7 @@ export type DisputeType =
 export type DisputeSeverity = 'normal' | 'safety';
 
 export type DisputeStatus =
-  'open' | 'in_review' | 'resolved_refunded' |
+  'open' | 'in_review' | 'resolved' | 'resolved_refunded' |
   'resolved_partial_refund' | 'resolved_credit' | 'denied';
 
 export type DisputeAccountStatus = 'active' | 'suspended' | 'deleted';
@@ -22,6 +22,7 @@ export interface Dispute {
   healerId: string;
   healerName: string;
   healerAccountStatus?: DisputeAccountStatus;
+  initiatedBy?: 'seeker' | 'healer';
   type: DisputeType;
   severity: DisputeSeverity;
   status: DisputeStatus;
@@ -72,6 +73,16 @@ export interface InternalNote {
   createdAt: string;
 }
 
+export interface DisputeMessage {
+  id: string;
+  senderId: string | null;
+  senderRole: 'seeker' | 'healer' | 'admin';
+  senderName: string;
+  text: string;
+  evidenceUrl?: string | null;
+  createdAt: string;
+}
+
 export interface DecisionPayload {
   outcome: 'full_refund' | 'partial_refund' | 'credit' | 'deny';
   refundAmount?: number;
@@ -85,6 +96,7 @@ export interface DisputeDetail extends Dispute {
   healerStatement: string | null;
   healerEvidence: Evidence[];
   timeline: TimelineEvent[];
+  messages: DisputeMessage[];
   internalNotes: InternalNote[];
   booking: {
     id: string;
@@ -270,6 +282,31 @@ export const deleteDispute = async (id: string): Promise<void> => {
   notifyDisputesUpdated();
 };
 
+export const postDisputeMessage = async (
+  id: string,
+  payload: { text: string; evidenceUrl?: string }
+): Promise<DisputeMessage> => {
+  const response = await api.post<{ success: boolean; message: DisputeMessage }>(
+    `/api/disputes/${id}/messages`,
+    {
+      text: payload.text,
+      ...(payload.evidenceUrl ? { evidenceUrl: payload.evidenceUrl } : {}),
+      asAdmin: true,
+    }
+  );
+  return response.data.message;
+};
+
+export const resolveDispute = async (id: string, notes?: string): Promise<DisputeDetail> => {
+  await api.post(`/api/disputes/${id}/resolve`, {
+    ...(notes ? { notes } : {}),
+    asAdmin: true,
+    resolvedByRole: 'admin',
+  });
+  notifyDisputesUpdated();
+  return getDisputeById(id);
+};
+
 const typeLabels: Record<string, string> = {
   no_show: "No Show",
   quality: "Quality",
@@ -281,6 +318,7 @@ const typeLabels: Record<string, string> = {
 const statusLabels: Record<string, string> = {
   open: "Open",
   in_review: "In Review",
+  resolved: "Resolved",
   resolved_refunded: "Resolved (Refunded)",
   resolved_partial_refund: "Resolved (Partial)",
   resolved_credit: "Resolved (Credit)",
@@ -361,6 +399,18 @@ export const getDisputeById = async (id: string): Promise<DisputeDetail> => {
     { step: 'decision_rendered', completedAt: d.decision?.decidedAt || null, label: 'Decision Rendered' }
   ];
 
+  const messages: DisputeMessage[] = Array.isArray(d.messages)
+    ? d.messages.map((m: any, idx: number) => ({
+      id: String(m.id || `msg-${idx}`),
+      senderId: m.senderId ? String(m.senderId) : null,
+      senderRole: m.senderRole === 'admin' ? 'admin' : m.senderRole === 'healer' ? 'healer' : 'seeker',
+      senderName: String(m.senderName || (m.senderRole === 'admin' ? 'Admin Support' : m.senderRole === 'healer' ? 'Healer' : 'Seeker')),
+      text: String(m.text || ''),
+      evidenceUrl: m.evidenceUrl ? String(m.evidenceUrl) : null,
+      createdAt: String(m.createdAt || submittedAt),
+    }))
+    : [];
+
   return {
     id,
     bookingId: String(d.bookingId || ''),
@@ -370,6 +420,7 @@ export const getDisputeById = async (id: string): Promise<DisputeDetail> => {
     healerId: String(d.healerId || ''),
     healerName: typeof d.healerName === 'string' ? d.healerName : '',
     healerAccountStatus: (d.healerAccountStatus as DisputeAccountStatus) || 'active',
+    initiatedBy: d.initiatedBy === 'healer' ? 'healer' : 'seeker',
     type,
     severity,
     status,
@@ -384,15 +435,16 @@ export const getDisputeById = async (id: string): Promise<DisputeDetail> => {
     healerStatement: typeof d.healerStatement === 'string' && d.healerStatement.trim() ? d.healerStatement : null,
     healerEvidence,
     timeline,
+    messages,
     internalNotes: [],
     booking: {
-      id: String(d.bookingId || 'Unknown booking'),
-      listingId: String(d.bookingId || ''),
-      listingTitle: 'Booking record lookup not yet available from backend',
-      sessionDate: submittedAt,
-      baseAmount: Number(d.requestedAmount || 0),
-      currency: String(d.currency || 'USD'),
-      paymentIntentId: d.payments?.paymentIntentId || null,
+      id: String(d.booking?.id || d.bookingId || 'Unknown booking'),
+      listingId: String(d.booking?.listingId || d.listingId || ''),
+      listingTitle: String(d.booking?.listingTitle || d.listingTitle || 'Unavailable'),
+      sessionDate: String(d.booking?.sessionDate || submittedAt),
+      baseAmount: Number(d.booking?.baseAmount ?? d.requestedAmount ?? 0),
+      currency: String(d.booking?.currency || d.currency || 'USD'),
+      paymentIntentId: d.booking?.paymentIntentId || d.payments?.paymentIntentId || null,
     },
     decision: d.decision ? {
       outcome: d.decision.outcome === 'refund' ? 'full_refund' : d.decision.outcome,

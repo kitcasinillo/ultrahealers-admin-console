@@ -5,7 +5,7 @@ import * as z from "zod";
 import { renderDecision } from "@/lib/disputes";
 import type { DisputeDetail } from "@/lib/disputes";
 import { ConfirmModal } from "@/components/ConfirmModal";
-import { Loader2, Gavel, CheckCircle2 } from "lucide-react";
+import { Loader2, Gavel, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
 import { format } from "date-fns";
 
 const decisionSchema = z.object({
@@ -20,6 +20,7 @@ const decisionSchema = z.object({
 }, { message: "Valid amount constraint violated for outcome.", path: ["refundAmount"] }); 
 
 export default function DecisionForm({ dispute, onUpdate }: { dispute: DisputeDetail, onUpdate: (d: DisputeDetail) => void }) {
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -96,13 +97,28 @@ export default function DecisionForm({ dispute, onUpdate }: { dispute: DisputeDe
 
   return (
     <>
-      <div className="bg-white rounded-xl border-[3px] border-orange-300 shadow-md mb-6 overflow-hidden relative">
-        <div className="bg-orange-50 border-b border-orange-200 p-4.5 py-3.5 flex items-center gap-2.5">
-           <Gavel className="w-5 h-5 text-orange-600" />
-           <h3 className="text-base font-bold text-orange-950 tracking-tight">Admin Final Decision</h3>
-        </div>
+      <div className="bg-white rounded-xl border border-orange-200 shadow-sm mb-6 overflow-hidden relative">
+        <button
+          type="button"
+          onClick={() => setIsFormOpen((prev) => !prev)}
+          aria-expanded={isFormOpen}
+          className="w-full bg-orange-50 hover:bg-orange-100/70 transition-colors p-4 flex items-center justify-between gap-2.5 text-left"
+        >
+          <span className="flex items-center gap-2.5">
+            <Gavel className="w-5 h-5 text-orange-600 shrink-0" />
+            <span className="text-sm font-bold text-orange-950 tracking-tight">
+              {isFormOpen ? "Hide Refund / Claim Decision Form" : "Render Refund / Claim Decision"}
+            </span>
+          </span>
+          {isFormOpen ? (
+            <ChevronUp className="w-4 h-4 text-orange-600 shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-orange-600 shrink-0" />
+          )}
+        </button>
 
-        <form onSubmit={form.handleSubmit(() => setIsConfirmOpen(true))} className="p-5 space-y-6">
+        {isFormOpen && (
+        <form onSubmit={form.handleSubmit(() => setIsConfirmOpen(true))} className="p-5 space-y-6 border-t border-orange-200">
            
             <div className="space-y-3">
               <label className="text-[11.5px] uppercase tracking-widest font-bold text-slate-600">Resolution Outcome <span className="text-red-500">*</span></label>
@@ -190,6 +206,7 @@ export default function DecisionForm({ dispute, onUpdate }: { dispute: DisputeDe
              </button>
            </div>
         </form>
+        )}
       </div>
 
       <ConfirmModal

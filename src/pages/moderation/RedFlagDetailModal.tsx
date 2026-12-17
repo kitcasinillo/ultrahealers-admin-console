@@ -32,16 +32,18 @@ interface RedFlagDetailModalProps {
 
 function renderHighlightedText(text: string, matches: { match: string }[]) {
   if (!matches || matches.length === 0) return text;
-  const escaped = matches
-    .map((m) => m.match)
-    .filter(Boolean)
+  const escaped = Array.from(
+    new Set(matches.map((m) => m.match).filter(Boolean))
+  )
+    .sort((a, b) => b.length - a.length)
     .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   if (escaped.length === 0) return text;
 
-  const regex = new RegExp(`(${escaped.join("|")})`, "gi");
-  const parts = text.split(regex);
+  const splitRegex = new RegExp(`(${escaped.join("|")})`, "gi");
+  const testRegex = new RegExp(`^(?:${escaped.join("|")})$`, "i");
+  const parts = text.split(splitRegex);
   return parts.map((part, idx) =>
-    regex.test(part) ? (
+    testRegex.test(part) ? (
       <mark
         key={idx}
         className="bg-amber-200 dark:bg-amber-500/40 text-amber-950 dark:text-amber-100 px-1 rounded font-semibold"
@@ -63,13 +65,18 @@ export function RedFlagDetailModal({
   const { user } = useAdminAuth();
   const { showToast } = useToast();
   const [adminNotes, setAdminNotes] = useState("");
+  const [selectedAction, setSelectedAction] = useState<"warned_user" | "suspended_user">("warned_user");
   const [isSaving, setIsSaving] = useState(false);
   const [transcript, setTranscript] = useState<Array<Record<string, any>>>([]);
   const [loadingTranscript, setLoadingTranscript] = useState(false);
+  const [transcriptError, setTranscriptError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!alert || !isOpen) return;
     setAdminNotes(alert.adminNotes || "");
+    setSelectedAction(alert.actionTaken === "suspended_user" ? "suspended_user" : "warned_user");
+    setTranscript([]);
+    setTranscriptError(null);
 
     let active = true;
     const loadTranscript = async () => {
@@ -78,13 +85,15 @@ export function RedFlagDetailModal({
       try {
         const msgs = await getChatTranscript(alert.bookingId);
         if (active) {
-          // Sort by timestamp ascending
           const sorted = [...msgs].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
           setTranscript(sorted);
         }
       } catch (err) {
         console.error("Failed to load chat transcript:", err);
-        if (active) setTranscript([]);
+        if (active) {
+          setTranscript([]);
+          setTranscriptError("Unable to load chat transcript from Realtime Database.");
+        }
       } finally {
         if (active) setLoadingTranscript(false);
       }
@@ -103,6 +112,29 @@ export function RedFlagDetailModal({
       ? `/users/healers/${alert.senderId}`
       : `/users/seekers/${alert.senderId}`;
 
+  const handleSaveNotes = async () => {
+    try {
+      setIsSaving(true);
+      const updated = await updateRedFlag(alert.id, { adminNotes });
+      await logAdminAction({
+        adminId: user?.uid || "unknown",
+        adminEmail: user?.email || "unknown",
+        action: "red_flag_notes_updated",
+        module: "Moderation",
+        targetId: alert.id,
+        targetName: `${alert.senderName} (${alert.bookingId})`,
+        changes: { adminNotes },
+      });
+      showToast("Admin notes saved", "success");
+      onUpdated(updated);
+    } catch (error) {
+      console.error("Failed to save admin notes:", error);
+      showToast("Failed to save admin notes", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleStatusUpdate = async (
     nextStatus: RedFlagStatus,
     actionTaken: "none" | "warned_user" | "suspended_user" | "dismissed_false_positive"
@@ -113,7 +145,6 @@ export function RedFlagDetailModal({
         status: nextStatus,
         adminNotes,
         actionTaken,
-        reviewedBy: user?.email || user?.uid || "Admin",
       });
 
       await logAdminAction({
@@ -163,6 +194,14 @@ export function RedFlagDetailModal({
             <Button
               variant="outline"
               disabled={isSaving}
+              onClick={handleSaveNotes}
+              className="gap-1.5"
+            >
+              Save Notes
+            </Button>
+            <Button
+              variant="outline"
+              disabled={isSaving}
               onClick={() => handleStatusUpdate("dismissed", "dismissed_false_positive")}
               className="gap-1.5"
             >
@@ -178,9 +217,19 @@ export function RedFlagDetailModal({
               <CheckCircle2 className="w-4 h-4" />
               Mark Reviewed
             </Button>
+            <select
+              value={selectedAction}
+              onChange={(e) => setSelectedAction(e.target.value as "warned_user" | "suspended_user")}
+              disabled={isSaving}
+              aria-label="Action type"
+              className="h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0B1437] px-2 text-xs text-[#1b254b] dark:text-white"
+            >
+              <option value="warned_user">Warned User</option>
+              <option value="suspended_user">Suspended User</option>
+            </select>
             <Button
               disabled={isSaving}
-              onClick={() => handleStatusUpdate("action_taken", "warned_user")}
+              onClick={() => handleStatusUpdate("action_taken", selectedAction)}
               className="bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
             >
               {isSaving ? (
@@ -280,6 +329,10 @@ export function RedFlagDetailModal({
                 <Loader2 className="w-4 h-4 animate-spin" />
                 Loading chat history...
               </div>
+            ) : transcriptError ? (
+              <p className="text-xs text-red-600 dark:text-red-400 text-center py-4">
+                {transcriptError}
+              </p>
             ) : transcript.length === 0 ? (
               <p className="text-xs text-[#A3AED0] text-center py-4">
                 No chat messages found in Realtime Database for this booking.

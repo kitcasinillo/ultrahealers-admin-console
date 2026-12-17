@@ -1,6 +1,21 @@
 import * as XLSX from 'xlsx';
 import { getAutoFitColumns, hasMeaningfulData, NO_DATA_MSG } from './utils';
 
+// Neutralize spreadsheet formula injection (CWE-1236) in exported Excel cells
+const sanitizeExcelRows = (rows: any[]) =>
+  rows.map((row) => {
+    if (!row || typeof row !== 'object') return row;
+    const sanitized: Record<string, any> = {};
+    for (const [k, v] of Object.entries(row)) {
+      if (typeof v === 'string' && /^[=+\-@\t\r]/.test(v)) {
+        sanitized[k] = `'${v}`;
+      } else {
+        sanitized[k] = v;
+      }
+    }
+    return sanitized;
+  });
+
 export class ExcelGenerator {
   wb: XLSX.WorkBook;
   filename: string;
@@ -20,7 +35,7 @@ export class ExcelGenerator {
     const isMeaningful = hasMeaningfulData(data, checkKey);
     const mappedData = (isMeaningful && mapFn) ? data.map(mapFn) : data;
     
-    const finalData = isMeaningful ? mappedData : [{ 'Status': NO_DATA_MSG }];
+    const finalData = isMeaningful ? sanitizeExcelRows(mappedData) : [{ 'Status': NO_DATA_MSG }];
     const ws = XLSX.utils.json_to_sheet(finalData);
 
     ws['!cols'] = getAutoFitColumns(finalData);
@@ -39,7 +54,7 @@ export class ExcelGenerator {
     const { data, sheetName, title, subTitle, dateRangeLabel, mapFn, checkKey } = options;
     const isMeaningful = hasMeaningfulData(data, checkKey);
     const mappedData = (isMeaningful && mapFn) ? data.map(mapFn) : data;
-    const finalData = isMeaningful ? mappedData : [{ 'Status': NO_DATA_MSG }];
+    const finalData = isMeaningful ? sanitizeExcelRows(mappedData) : [{ 'Status': NO_DATA_MSG }];
 
     const header = [
       ["ULTRAHEALERS ADMIN CONSOLE"],

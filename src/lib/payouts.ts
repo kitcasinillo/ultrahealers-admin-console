@@ -6,6 +6,8 @@ export interface AdminHealerSearchResult {
   email: string;
   stripeStatus: "active" | "pending" | "restricted";
   stripeAccountId: string;
+  isDeleted?: boolean;
+  accountStatus?: "active" | "suspended" | "deleted";
 }
 
 export interface PayoutBalanceResponse {

@@ -141,36 +141,57 @@ export async function deleteRedFlag(id: string): Promise<void> {
 export function exportRedFlagsCsv(alerts: RedFlagAlert[]): Blob {
   const headers = [
     "Alert ID",
-    "Date",
+    "Date (ISO)",
     "Sender Name",
+    "Sender ID",
     "Sender Role",
+    "Receiver Name",
+    "Receiver ID",
     "Booking ID",
     "Severity",
     "Categories",
+    "Matched Terms",
     "Message",
     "Status",
+    "Action Taken",
+    "Reviewed By",
+    "Reviewed At",
     "Admin Notes",
   ];
 
-  const escapeCsv = (val: string) => `"${String(val || "").replace(/"/g, '""')}"`;
+  // Neutralize CSV formula injection (CWE-1236) and escape quotes
+  const escapeCsv = (val: string | null | undefined) => {
+    const raw = String(val ?? "");
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
 
   const rows = [headers.join(",")];
   for (const a of alerts) {
+    const createdIso = a.createdAt ? new Date(a.createdAt).toISOString() : "";
+    const reviewedIso = a.reviewedAt ? new Date(a.reviewedAt).toISOString() : "";
     rows.push(
       [
         escapeCsv(a.id),
-        escapeCsv(new Date(a.createdAt).toLocaleString()),
+        escapeCsv(createdIso),
         escapeCsv(a.senderName),
+        escapeCsv(a.senderId),
         escapeCsv(a.senderType),
+        escapeCsv(a.receiverName || ""),
+        escapeCsv(a.receiverId || ""),
         escapeCsv(a.bookingId),
         escapeCsv(a.severity),
         escapeCsv(a.categories.map((c) => RED_FLAG_CATEGORY_LABELS[c] || c).join("; ")),
+        escapeCsv((a.matches || []).map((m) => m.match).join("; ")),
         escapeCsv(a.text),
         escapeCsv(RED_FLAG_STATUS_LABELS[a.status] || a.status),
+        escapeCsv(a.actionTaken || "none"),
+        escapeCsv(a.reviewedBy || ""),
+        escapeCsv(reviewedIso),
         escapeCsv(a.adminNotes || ""),
       ].join(",")
     );
   }
 
-  return new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+  return new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
 }

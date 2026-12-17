@@ -36,6 +36,27 @@ const formatDate = (value: string | null) => {
 }
 
 
+const formatBookingStatus = (status: string) => {
+    const normalized = String(status || "unknown").toLowerCase()
+    switch (normalized) {
+        case "completed":
+            return { label: "Completed", className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20" }
+        case "confirmed":
+            return { label: "Confirmed", className: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20" }
+        case "pending_confirmation":
+        case "pending":
+        case "created":
+            return { label: "Pending", className: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20" }
+        case "cancelled":
+        case "canceled":
+            return { label: "Cancelled", className: "bg-red-50 text-red-700 border-red-200 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/20" }
+        case "refunded":
+            return { label: "Refunded", className: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/20" }
+        default:
+            return { label: normalized.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()), className: "bg-slate-50 text-slate-600 border-slate-200 dark:bg-white/5 dark:text-slate-300 dark:border-white/10" }
+    }
+}
+
 export function HealerDetail() {
     const { user: admin } = useAdminAuth()
     const { id } = useParams()
@@ -252,8 +273,8 @@ export function HealerDetail() {
             setPermanentConfirmText("")
             showToast(
                 result.accountDeleted === false
-                    ? `Healer role permanently removed (${result.deletedListings} listing(s), ${result.deletedRetreats} retreat(s) deleted). Remaining role(s) preserved.`
-                    : `Healer permanently deleted (${result.deletedListings} listing(s), ${result.deletedRetreats} retreat(s) removed).`,
+                    ? `Healer role permanently removed (${result.deletedListings} listing(s), ${result.deletedRetreats} retreat(s) archived & deactivated). Remaining role(s) preserved.`
+                    : `Healer permanently deleted (${result.deletedListings} listing(s), ${result.deletedRetreats} retreat(s) archived & deactivated).`,
                 "success"
             )
             navigate("/users/healers")
@@ -541,14 +562,15 @@ export function HealerDetail() {
                                 return (
                                     <div className="space-y-3">
                                         {paginatedCredentials.map((cred, index) => {
-                                            const docUrl = typeof cred.file === "string" && cred.file.trim()
+                                            const rawDocUrl = typeof cred.file === "string" && cred.file.trim()
                                                 ? cred.file.trim()
                                                 : typeof cred.url === "string" && cred.url.trim()
                                                 ? cred.url.trim()
                                                 : typeof cred.documentUrl === "string" && cred.documentUrl.trim()
                                                 ? cred.documentUrl.trim()
                                                 : null
-                                            const isImageDoc = Boolean(docUrl && /\.(png|jpe?g|webp|gif)(\?|$)/i.test(docUrl))
+                                            const docUrl = rawDocUrl && /^https?:\/\//i.test(rawDocUrl) ? rawDocUrl : null
+                                            const isImageDoc = Boolean(docUrl && /\.(png|jpe?g|webp|gif|avif|bmp|svg)(\?|$)/i.test(docUrl))
                                             const dateRange = [
                                                 cred.startDate,
                                                 cred.noExpiration ? "No Expiration" : cred.endDate,
@@ -750,37 +772,77 @@ export function HealerDetail() {
                         </div>
 
                         <div className="border border-border/50 bg-card/60 backdrop-blur-sm shadow-sm rounded-xl p-6">
-                            <h3 className="font-semibold mb-4 text-lg">Recent Booking Activity</h3>
-                            <div className="space-y-4">
+                            <div className="flex items-center justify-between gap-2 mb-4">
+                                <div>
+                                    <h3 className="font-semibold text-lg">Associated Bookings</h3>
+                                    <p className="text-xs text-muted-foreground">
+                                        Showing latest {ITEMS_PER_PAGE} per page
+                                    </p>
+                                </div>
+                                <Badge variant="secondary" className="text-xs font-semibold">
+                                    {data.recentBookings.length} {data.recentBookings.length === 1 ? "booking" : "bookings"}
+                                </Badge>
+                            </div>
+                            <div className="space-y-3">
                                 {data.recentBookings.length > 0 ? (
                                     <>
                                         {data.recentBookings
                                             .slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
-                                            .map((booking) => (
-                                                <div key={booking.id} className="flex justify-between border-b pb-4 border-gray-50 dark:border-white/5 last:border-0 last:pb-0 transition-all hover:bg-gray-50/50 dark:hover:bg-white/[0.02] p-2 rounded-lg">
-                                                    <div>
-                                                        <p className="text-sm font-bold text-[#1b254b] dark:text-white">{booking.title}</p>
-                                                        <p className="text-[10px] font-medium text-[#A3AED0]">Seeker: {booking.seekerName || booking.seekerId || "Unknown"}</p>
-                                                    </div>
-                                                    <div className="text-right">
-                                                        <span className="text-sm font-black text-[#4318FF] dark:text-white block">{formatCurrency(booking.amount)}</span>
-                                                        <span className="text-[10px] font-medium text-[#A3AED0]">{formatDate(booking.sessionDate || booking.createdAt)}</span>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        
-                                        <div className="mt-2 pt-2 border-t border-gray-50 dark:border-white/5">
-                                            <Pagination
-                                                currentPage={currentPage}
-                                                totalItems={data.recentBookings.length}
-                                                itemsPerPage={ITEMS_PER_PAGE}
-                                                onPageChange={setCurrentPage}
-                                            />
-                                        </div>
+                                            .map((booking) => {
+                                                const statusStyle = formatBookingStatus(booking.status)
+                                                const isRetreat = booking.bookingType === "retreat"
+                                                const bookingPath = isRetreat
+                                                    ? `/bookings/retreats/${booking.id}`
+                                                    : `/bookings/sessions/${booking.id}`
+
+                                                return (
+                                                    <Link
+                                                        key={booking.id}
+                                                        to={bookingPath}
+                                                        className="flex items-start justify-between gap-4 border-b pb-3 border-gray-100 dark:border-white/5 last:border-0 last:pb-0 transition-all hover:bg-gray-50/70 dark:hover:bg-white/[0.03] p-2.5 rounded-lg group"
+                                                    >
+                                                        <div className="min-w-0 space-y-1">
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                <p className="text-sm font-bold text-[#1b254b] dark:text-white group-hover:text-[#4318FF] transition-colors truncate">
+                                                                    {booking.title}
+                                                                </p>
+                                                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5">
+                                                                    {isRetreat ? "Retreat" : "Session"}
+                                                                </Badge>
+                                                                <Badge variant="outline" className={`text-[10px] px-1.5 py-0 h-5 ${statusStyle.className}`}>
+                                                                    {statusStyle.label}
+                                                                </Badge>
+                                                            </div>
+                                                            <p className="text-xs font-medium text-[#A3AED0]">
+                                                                Seeker: {booking.seekerName || booking.seekerId || "Unknown"}
+                                                            </p>
+                                                        </div>
+                                                        <div className="text-right shrink-0">
+                                                            <span className="text-sm font-black text-[#4318FF] dark:text-white block">
+                                                                {formatCurrency(booking.amount)}
+                                                            </span>
+                                                            <span className="text-[11px] font-medium text-[#A3AED0]">
+                                                                {formatDate(booking.createdAt || booking.sessionDate)}
+                                                            </span>
+                                                        </div>
+                                                    </Link>
+                                                )
+                                            })}
+
+                                        {data.recentBookings.length > ITEMS_PER_PAGE && (
+                                            <div className="mt-2 pt-2 border-t border-gray-100 dark:border-white/5">
+                                                <Pagination
+                                                    currentPage={currentPage}
+                                                    totalItems={data.recentBookings.length}
+                                                    itemsPerPage={ITEMS_PER_PAGE}
+                                                    onPageChange={setCurrentPage}
+                                                />
+                                            </div>
+                                        )}
                                     </>
                                 ) : (
                                     <div className="py-8 text-center bg-gray-50/30 dark:bg-white/[0.02] rounded-2xl border border-dashed border-gray-100 dark:border-white/5">
-                                        <p className="text-sm font-medium text-[#A3AED0]">No recent bookings found for this healer.</p>
+                                        <p className="text-sm font-medium text-[#A3AED0]">No bookings found for this healer.</p>
                                     </div>
                                 )}
                             </div>

@@ -1,4 +1,5 @@
 import { type ColumnDef } from "@tanstack/react-table"
+import api from "../../lib/api"
 import { DataTable } from "../../components/DataTable"
 import { Badge } from "../../components/ui/badge"
 import { Button } from "../../components/ui/button"
@@ -68,17 +69,11 @@ export function PremiumSubscriptionsTable() {
     useEffect(() => {
         const fetchRecords = async () => {
             try {
-                const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5001';
-                const response = await fetch(`${apiUrl}/api/admin/finance/premium-subscriptions`);
-                const result = await response.json();
-                if (response.ok && result.success) {
+                const { data: result } = await api.get('/api/admin/finance/premium-subscriptions');
+                if (result?.success) {
                     setData(result.subscriptions || []);
                 } else {
-                    setData([
-                        { id: '1', healerName: 'Dr. Sarah Smith', email: 'sarah@example.com', activatedAt: '2026-03-01', amountPaid: 120.00, stripeId: 'pi_3PjKsd9vM2xL1', status: 'Active' },
-                        { id: '2', healerName: 'Healer John', email: 'john@healer.com', activatedAt: '2026-02-15', amountPaid: 120.00, stripeId: 'pi_2AkLkd8dN5qP4', status: 'Revoked' },
-                        { id: '3', healerName: 'Aura Miller', email: 'aura@aura.com', activatedAt: '2026-03-10', amountPaid: 120.00, stripeId: 'pi_1Mn9ad7bC3zA2', status: 'Active' },
-                    ]);
+                    setData([]);
                 }
             } catch (error) {
                 console.error('Error fetching premium subscriptions:', error);

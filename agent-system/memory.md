@@ -108,6 +108,53 @@ This file persists key architectural discoveries, long-term project context, and
   - Default list views hide deleted items unless explicitly filtering by `Deleted`/`deleted`; `healer-app` filters out deleted items from `getHealerListings` and `getHealerRetreats`; `seeker-app` already restricts to `status === 'active'`.
   - Admin Console (`ListingDetail.tsx`, `RetreatDetail.tsx`, `RetreatsPage.tsx`) shows active-booking warnings, archived banners, reason-enabled delete confirmation, restore dialogs, and logs `DELETE_LISTING`, `RESTORE_LISTING`, `DELETE_RETREAT`, and `RESTORE_RETREAT` to `admin_audit_logs`.
 
+### MEM-010: Milestone 1 QA-01 to QA-05 Security & Account Lifecycle Hardening
+- **Date Recorded**: 2026-12-15
+- **Source**: Milestone 1 QA Execution & Remediation (`QA-01`–`QA-05`)
+- **Importance Level**: High
+- **Tags**: `[security, admin-auth, verification, suspension, deletion, dual-role]`
+- **Summary**: Hardened admin authentication, role-scoped verification, server-side suspension/deletion enforcement, and dual-role isolation across `backend-server`, `ultrahealers-admin-console`, `healer-app`, and `seeker-app`.
+- **Full Context**:
+  - Added `backend-server/middleware/requireAdmin.js` (`verifyIdToken(token, true)` + admin custom claim/allowlist check) and mounted it across all admin route files; wired `Authorization: Bearer` + `401` refresh/logout handling into `ultrahealers-admin-console/src/lib/api.ts`; moved `/unsubscribe` outside `AdminGuard`.
+  - Isolated healer vs. seeker verification fields in `adminUsersController.js`, stopped auto-verifying new/upgraded healers in `healer-app`, and filtered unverified/suspended hosts in `retreatController.js` and `seeker-app/src/lib/retreats.js`.
+  - Added refresh-token revocation when all roles are restricted, seeker suspension checks on booking/payment/SSO endpoints, active-booking guards & Auth-first deletion order in `permanentDeleteUser`, `*_permanently_deleted` flags to prevent role resurrection, and fail-closed access checks in `seeker-app` & `healer-app`.
+
+### MEM-011: Milestone 1 QA-06 to QA-10 Historical Data, Credentials, Onboarding & Chat Moderation Hardening
+- **Date Recorded**: 2026-12-15
+- **Source**: Milestone 1 QA Execution & Remediation (`QA-06`–`QA-10`)
+- **Importance Level**: High
+- **Tags**: `[disputes, credentials, onboarding, chat-safety, moderation, csv-security]`
+- **Summary**: Fixed historical dispute name preservation, healer credential privacy/validation, independent seeker onboarding enforcement, chat safety detection accuracy/auth, and chat moderation UX/CSV security.
+- **Full Context**:
+  - Added `backend-server/middleware/requireAuth.js` for authenticated end-user endpoints (`POST /api/healers/:id/submit-verification` with owner check; `POST /api/moderation/red-flags/scan` enforcing `senderId === req.authUser.uid`).
+  - Snapshotted dispute names before dual-role permanent delete return (including `seeker_display_name` + Auth `displayName`), preserved names in `decide()`/`notifyEmail()`, and fixed `BookingDetailsCard.tsx` deleted-seeker link and `listingId`.
+  - Removed raw downloadable credential document exposure from `seeker-app/src/pages/HealerProfile.jsx`, added MIME/size/cancel validation in `healer-app/src/components/CredentialDialog.jsx`, enforced `seekerOnboardingComplete` in `seeker-app/src/components/PrivateRoute.jsx`, and hardened `redFlagDetector.js` (URL hostname whitelist, ISO-13616 IBANs, order/booking ID guard, `$cashtag`, international phones) synced across all 3 copies.
+  - Neutralized CSV Formula Injection (CWE-1236) in `src/lib/redFlags.ts`, derived `reviewedBy` server-side from `req.adminUser.email`, added standalone Save Notes + action selector in `RedFlagDetailModal.tsx`, and debounced search in `RedFlagsPage.tsx`.
+
+### MEM-012: Milestone 1 QA-11 to QA-16 Feedback, Bookings, Finance Reports & Campaigns Hardening
+- **Date Recorded**: 2026-12-15
+- **Source**: Milestone 1 QA Execution & Remediation (`QA-11`–`QA-16`)
+- **Importance Level**: High
+- **Tags**: `[feedback, stripe, bookings, financial-reports, campaigns, security]`
+- **Summary**: Fixed feedback rate-limiting/XSS/CSV injection, Stripe Connect `application_fee_amount` & booking verification, financial report date boundaries/commission math/cents-vs-dollars unit bug/auth, and campaign duplicate-send locking/custom-recipient filtering/XSS.
+- **Full Context**:
+  - `feedbackController.js` & `src/lib/feedback.ts`: added per-IP rate limiting, HTML-escaped email names, derived `reviewedBy`/`sentBy` from `req.adminUser`, and neutralized CSV formula injection.
+  - `paymentController.js`, `bookingController.js`, `bookingRoutes.js`, `payoutRoutes.js`: fixed Stripe `application_fee_amount = totalAmount - healerPayout`, verified PaymentIntent status on `createBooking`, mounted `requireAuth`, persisted invite-email flags, and stopped `seeker-app` `Confirmation.jsx` from auto-confirming for healers.
+  - `reportsController.js`, `adminFinanceController.js`, `Payments.tsx`, `CommissionTable.tsx`, `PremiumSubscriptionsTable.tsx`, `excelGenerator.ts`: fixed UTC `endDate` (`23:59:59.999Z`), aligned commission rates to 10%/5%, converted dollars↔cents around `calculateCommissionBreakdown`, excluded cancelled/refunded flag-map bookings, migrated finance tables to authenticated `api.get()`, and sanitized Excel formula injection.
+  - `campaignController.js`, `CampaignEditor.tsx`, `templateHtml.ts`, `UnsubscribeList.tsx`: added in-flight locks & status guards, excluded soft-deleted/suspended/disabled users from `customRecipients`, HTML-escaped merge tags & template HTML, added missing merge tags, fixed UTC/local date shift on edit, and neutralized unsubscribe CSV formula injection.
+
+### MEM-013: Milestone 1 QA-17, QA-19, QA-21, QA-22 & QA-23 Security, Upload & Email Deliverability Hardening
+- **Date Recorded**: 2026-12-15
+- **Source**: Milestone 1 Final QA Execution & Remediation (`QA-17`, `QA-19`, `QA-21`, `QA-22`, `QA-23`)
+- **Importance Level**: High
+- **Tags**: `[security, uploads, notifications, email-deliverability, campaigns, td-08]`
+- **Summary**: Completed Milestone 1 QA remediation across security/auth, resumable uploads, Koyeb-resilient signup notifications, RFC 8058 campaign delivery, and campaign audience exclusions.
+- **Full Context**:
+  - `settingsController.js`, `payoutSettingsRoutes.js`, `payoutController.js`, `healerRoutes.js`, `notificationRoutes.js`, `disputeRoutes.js`, `server.js`: redacted `admin_bootstrap` from public `GET /api/settings`, protected payout/Stripe Connect/notification/dispute routes with `requireAuth`/`requireAdmin` + ownership checks, hardened production CORS & preflight, and handled HTTP 413 cleanly.
+  - `healer-app/src/lib/storage.js`, `seeker-app/src/lib/storage.js`, `DisputeCreate.jsx`, `admin-console/src/lib/api.ts`: upgraded to `uploadBytesResumable` with 45s cancelable timeouts & unique paths, fixed dispute evidence `{ party, evidence }` schema, and set Axios `timeout: 30000`.
+  - `healer-app/src/lib/n8n.js`, `seeker-app/src/lib/n8n.js`, `config/email.js`, `notificationService.js`, `n8nRoutes.js`: switched to `getApiBaseUrl()` + Bearer token + 3-attempt Koyeb cold-start retries + `keepalive: true`, added SMTP timeouts, and aligned admin signup emails to `LESSON-002`.
+  - `campaignController.js`: added RFC 8058 `List-Unsubscribe-Post` + query-token support, plain-text multipart fallback, subject emoji stripping, idempotent unsubscribe replay handling, and profile-existence + role-scoped checks on `customRecipients`.
+
 ---
 
 ## 📥 Template for New Entries

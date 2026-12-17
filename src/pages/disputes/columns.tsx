@@ -35,6 +35,7 @@ const typeLabels: Record<string, string> = {
 const statusLabels: Record<string, string> = {
   open: "Open",
   in_review: "In Review",
+  resolved: "Resolved",
   resolved_refunded: "Resolved (Refunded)",
   resolved_partial_refund: "Resolved (Partial)",
   resolved_credit: "Resolved (Credit)",
@@ -44,6 +45,7 @@ const statusLabels: Record<string, string> = {
 const statusColors: Record<string, string> = {
   open: "bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:border-yellow-800",
   in_review: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800",
+  resolved: "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800",
   resolved_refunded: "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800",
   resolved_partial_refund: "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800",
   resolved_credit: "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800",

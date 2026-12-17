@@ -55,17 +55,24 @@ export function UnsubscribeList() {
     }
 
     const handleBulkExport = () => {
-        const csvContent = "data:text/csv;charset=utf-8," 
-            + "Name,Email,Date,Source Campaign\n"
-            + data.map(u => `${u.name},${u.email},${u.date},${u.sourceCampaign}`).join("\n")
-        
-        const encodedUri = encodeURI(csvContent)
+        const escapeCsv = (val: string | null | undefined) => {
+            const raw = String(val ?? "")
+            const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+            return `"${safe.replace(/"/g, '""')}"`
+        }
+        const rows = [
+            "Name,Email,Date,Source Campaign",
+            ...data.map(u => [escapeCsv(u.name), escapeCsv(u.email), escapeCsv(u.date), escapeCsv(u.sourceCampaign)].join(","))
+        ]
+        const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" })
+        const url = URL.createObjectURL(blob)
         const link = document.createElement("a")
-        link.setAttribute("href", encodedUri)
+        link.setAttribute("href", url)
         link.setAttribute("download", "unsubscribes.csv")
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
+        URL.revokeObjectURL(url)
         toast.success("Export started")
     }
 

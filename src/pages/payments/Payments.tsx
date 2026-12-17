@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import api from "../../lib/api";
 import { StatsCard } from "../../components/StatsCard";
 import {
     DollarSign,
@@ -67,14 +68,12 @@ export function Payments() {
         const fetchStats = async () => {
             try {
                 setLoading(true);
-                const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5001';
                 const queryParams = new URLSearchParams({
                     timeRange,
                     ...(timeRange === 'custom' && { startDate: customDates.start, endDate: customDates.end })
                 });
-                const response = await fetch(`${apiUrl}/api/admin/finance/revenue-stats?${queryParams}`);
-                const data = await response.json();
-                if (response.ok && data.success) {
+                const { data } = await api.get(`/api/admin/finance/revenue-stats?${queryParams}`);
+                if (data?.success) {
                     setStats(data.stats);
                 } else {
                     setStats(null);

@@ -105,7 +105,7 @@ export function PayoutsTable() {
 
     // Modal State
     const [healerSearch, setHealerSearch] = useState("");
-    const [selectedHealer, setSelectedHealer] = useState<(Payout['healer'] & { id?: string; stripeAccountId?: string }) | null>(null);
+    const [selectedHealer, setSelectedHealer] = useState<(Payout['healer'] & { id?: string; stripeAccountId?: string; isDeleted?: boolean; accountStatus?: "active" | "suspended" | "deleted" }) | null>(null);
     const [payoutAmount, setPayoutAmount] = useState<string>("");
     const [isHealerListOpen, setIsHealerListOpen] = useState(false);
     const [selectedHealerBalance, setSelectedHealerBalance] = useState<PayoutBalanceResponse | null>(null);
@@ -573,7 +573,14 @@ export function PayoutsTable() {
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E9EDF7] dark:border-white/10 bg-[#F8FAFC] dark:bg-white/5 px-4 py-3">
                         <div>
                             <div className="text-[10px] font-black text-[#A3AED0] uppercase tracking-wider">History View</div>
-                            <div className="text-sm font-bold text-[#1b254b] dark:text-white mt-1">Showing real payout history for {historyHealer.name}</div>
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
+                                <div className="text-sm font-bold text-[#1b254b] dark:text-white">Showing real payout history for {historyHealer.name}</div>
+                                {historyHealer.isDeleted && (
+                                    <span className="inline-flex items-center rounded-full bg-red-500/10 border border-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+                                        Deleted Account
+                                    </span>
+                                )}
+                            </div>
                             <div className="text-xs text-[#A3AED0] mt-1">{historyHealer.email}</div>
                         </div>
                         <Button
@@ -675,7 +682,7 @@ export function PayoutsTable() {
                                 ) : suggestedHealers.length > 0 ? (
                                     suggestedHealers.map(h => (
                                         <button
-                                            key={h.email}
+                                            key={h.id || h.email}
                                             className="w-full flex items-center gap-4 px-5 py-3.5 hover:bg-[#f4f7fe] dark:hover:bg-white/5 transition-colors text-left"
                                             onClick={() => {
                                                 setSelectedHealer({
@@ -684,17 +691,26 @@ export function PayoutsTable() {
                                                     email: h.email,
                                                     stripeStatus: h.stripeStatus,
                                                     stripeAccountId: h.stripeAccountId,
+                                                    isDeleted: h.isDeleted,
+                                                    accountStatus: h.accountStatus,
                                                 });
                                                 setHistoryHealer(h);
                                                 setHealerSearch("");
                                                 setIsHealerListOpen(false);
                                             }}
                                         >
-                                            <div className="h-10 w-10 rounded-xl bg-[#4318FF]/5 flex items-center justify-center text-[#4318FF] font-bold text-sm">
+                                            <div className={`h-10 w-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${h.isDeleted ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-[#4318FF]/5 text-[#4318FF]'}`}>
                                                 {h.name.charAt(0)}
                                             </div>
-                                            <div className="min-w-0">
-                                                <div className="text-sm font-bold text-[#1b254b] dark:text-white leading-none truncate">{h.name}</div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-sm font-bold text-[#1b254b] dark:text-white leading-none truncate">{h.name}</span>
+                                                    {h.isDeleted && (
+                                                        <span className="inline-flex items-center rounded-full bg-red-500/10 border border-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 shrink-0">
+                                                            Deleted
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <div className="text-xs text-[#A3AED0] mt-1.5 truncate">{h.email}</div>
                                                 <div className="text-[10px] text-[#A3AED0] mt-1 truncate uppercase">Stripe: {h.stripeStatus}</div>
                                             </div>
@@ -713,7 +729,14 @@ export function PayoutsTable() {
                             <div className="flex items-center justify-between gap-4">
                                 <div>
                                     <div className="text-xs font-black text-[#A3AED0] uppercase tracking-wider">Selected Healer</div>
-                                    <div className="text-sm font-bold text-[#1b254b] dark:text-white mt-1">{selectedHealer.name}</div>
+                                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                                        <span className="text-sm font-bold text-[#1b254b] dark:text-white">{selectedHealer.name}</span>
+                                        {selectedHealer.isDeleted && (
+                                            <span className="inline-flex items-center rounded-full bg-red-500/10 border border-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+                                                Deleted Account
+                                            </span>
+                                        )}
+                                    </div>
                                     <div className="text-xs text-[#A3AED0] mt-1">{selectedHealer.email}</div>
                                 </div>
                                 {isLoadingBalance ? (

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/contexts/ToastContext";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { getDisputeById, escalateDispute, sendDisputeEmail, deleteDispute, type DisputeDetail } from "@/lib/disputes";
+import { getDisputeById, escalateDispute, sendDisputeEmail, deleteDispute, resolveDispute, type DisputeDetail } from "@/lib/disputes";
 import { ArrowLeft, Loader2, CheckCircle2, ShieldAlert, Mail, ExternalLink, Trash2 } from "lucide-react";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import DisputeSummaryCard from "./components/DisputeSummaryCard";
 import DisputeTimeline from "./components/DisputeTimeline";
 import StatementCard from "./components/StatementCard";
+import DisputeConversationCard from "./components/DisputeConversationCard";
 import EvidenceGallery from "./components/EvidenceGallery";
 import ChatTranscript from "./components/ChatTranscript";
 import BookingDetailsCard from "./components/BookingDetailsCard";
@@ -22,7 +23,9 @@ export default function DisputeDetailPage() {
   const [escalating, setEscalating] = useState(false);
   const [emailing, setEmailing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [isEscalateModalOpen, setIsEscalateModalOpen] = useState(false);
+  const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   useEffect(() => {
@@ -36,6 +39,38 @@ export default function DisputeDetailPage() {
       })
       .finally(() => setLoading(false));
   }, [id, navigate]);
+
+  // Live-refresh open dispute conversation without page reload
+  useEffect(() => {
+    if (!id || !dispute) return;
+    const closed = dispute.status === 'resolved' || dispute.status.startsWith('resolved_') || dispute.status === 'denied';
+    if (closed) return;
+
+    let cancelled = false;
+    const refresh = async () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      try {
+        const latest = await getDisputeById(id);
+        if (!cancelled) {
+          setDispute(latest);
+        }
+      } catch {
+        // silent background refresh
+      }
+    };
+
+    const intervalId = window.setInterval(refresh, 5000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [id, dispute?.status]);
 
   const handleEscalate = async () => {
     if (!dispute) return;
@@ -83,6 +118,22 @@ export default function DisputeDetailPage() {
     }
   };
 
+  const handleResolve = async () => {
+    if (!dispute) return;
+    setResolving(true);
+    try {
+      const updated = await resolveDispute(dispute.id);
+      setDispute(updated);
+      setIsResolveModalOpen(false);
+      showToast("Dispute marked as resolved.");
+    } catch (err: any) {
+      console.error(err);
+      showToast(err?.response?.data?.error || "Failed to mark dispute as resolved.", "error");
+    } finally {
+      setResolving(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex h-[calc(100vh-64px)] items-center justify-center p-6 bg-slate-50/50">
@@ -98,7 +149,7 @@ export default function DisputeDetailPage() {
   if (!dispute) return null;
 
   const isSafety = dispute.severity === 'safety';
-  const isResolved = dispute.status.startsWith('resolved_') || dispute.status === 'denied';
+  const isResolved = dispute.status === 'resolved' || dispute.status.startsWith('resolved_') || dispute.status === 'denied';
 
   return (
     <div className="flex flex-col flex-1 bg-slate-50 overflow-hidden">
@@ -135,6 +186,13 @@ export default function DisputeDetailPage() {
               </div>
               <h1 className="text-2xl font-black text-slate-950 tracking-tight flex items-center gap-3">
                 Case #{dispute.id}
+                <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                  dispute.initiatedBy === 'healer'
+                    ? 'bg-teal-50 text-teal-700 border-teal-200'
+                    : 'bg-blue-50 text-blue-700 border-blue-200'
+                }`}>
+                  Opened by {dispute.initiatedBy === 'healer' ? 'Healer' : 'Seeker'}
+                </span>
               </h1>
             </div>
           </div>
@@ -150,21 +208,7 @@ export default function DisputeDetailPage() {
             <DisputeSummaryCard dispute={dispute} />
             <DisputeTimeline dispute={dispute} />
 
-            <StatementCard
-              party="seeker"
-              name={dispute.seekerName}
-              userId={dispute.seekerId}
-              accountStatus={dispute.seekerAccountStatus}
-              entries={[
-                {
-                  statement: dispute.seekerStatement,
-                  evidence: dispute.seekerEvidence,
-                  submittedAt: dispute.submittedAt
-                }
-              ]}
-            />
-
-            {dispute.healerStatement && (
+            {dispute.initiatedBy === 'healer' ? (
               <StatementCard
                 party="healer"
                 name={dispute.healerName}
@@ -172,13 +216,54 @@ export default function DisputeDetailPage() {
                 accountStatus={dispute.healerAccountStatus}
                 entries={[
                   {
-                    statement: dispute.healerStatement,
+                    statement: dispute.seekerStatement,
                     evidence: dispute.healerEvidence,
-                    submittedAt: dispute.timeline.find((item) => item.step === 'healer_responded')?.completedAt || dispute.submittedAt
+                    submittedAt: dispute.submittedAt
                   }
                 ]}
               />
+            ) : (
+              <>
+                <StatementCard
+                  party="seeker"
+                  name={dispute.seekerName}
+                  userId={dispute.seekerId}
+                  accountStatus={dispute.seekerAccountStatus}
+                  entries={[
+                    {
+                      statement: dispute.seekerStatement,
+                      evidence: dispute.seekerEvidence,
+                      submittedAt: dispute.submittedAt
+                    }
+                  ]}
+                />
+
+                {dispute.healerStatement && (
+                  <StatementCard
+                    party="healer"
+                    name={dispute.healerName}
+                    userId={dispute.healerId}
+                    accountStatus={dispute.healerAccountStatus}
+                    entries={[
+                      {
+                        statement: dispute.healerStatement,
+                        evidence: dispute.healerEvidence,
+                        submittedAt: dispute.timeline.find((item) => item.step === 'healer_responded')?.completedAt || dispute.submittedAt
+                      }
+                    ]}
+                  />
+                )}
+              </>
             )}
+
+            <DisputeConversationCard
+              dispute={dispute}
+              onMessageAdded={(msg) =>
+                setDispute((prev) =>
+                  prev ? { ...prev, messages: [...(prev.messages || []), msg] } : prev
+                )
+              }
+            />
 
             <EvidenceGallery dispute={dispute} />
             <ChatTranscript bookingId={dispute.bookingId} />
@@ -193,6 +278,19 @@ export default function DisputeDetailPage() {
             {/* Quick Actions Card */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3.5">
               <h3 className="text-[11.5px] font-bold text-slate-400 uppercase tracking-widest mb-4">Quick Shortcuts</h3>
+
+              {!isResolved && (
+                <button
+                  onClick={() => setIsResolveModalOpen(true)}
+                  disabled={resolving}
+                  className="w-full flex items-center justify-between px-4.5 py-3.5 bg-white hover:bg-emerald-50 border-2 border-emerald-100 hover:border-emerald-300 text-emerald-700 rounded-xl transition-all font-bold text-[13.5px] group shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 group-hover:scale-110 transition-transform" /> Mark as Resolved
+                  </span>
+                  {resolving && <Loader2 className="w-4 h-4 animate-spin text-emerald-500" />}
+                </button>
+              )}
 
               {!isSafety && (
                 <button
@@ -254,6 +352,16 @@ export default function DisputeDetailPage() {
         description="Are you sure you want to escalate this dispute to Safety severity? This will alert the Trust and Safety team immediately and flag all involved accounts."
         confirmText="Escalate"
         variant="destructive"
+      />
+
+      <ConfirmModal
+        isOpen={isResolveModalOpen}
+        onClose={() => setIsResolveModalOpen(false)}
+        onConfirm={handleResolve}
+        title="Mark Dispute as Resolved"
+        description={`Are you sure you want to mark dispute ${dispute.id} as resolved? Once resolved, the conversation thread will become read-only.`}
+        confirmText="Mark as Resolved"
+        isLoading={resolving}
       />
 
       <ConfirmModal

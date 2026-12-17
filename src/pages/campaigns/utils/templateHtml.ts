@@ -55,6 +55,20 @@ export function deriveTemplateFields(
  * 4. Message Body paragraphs
  * 5. Styled CTA Action Button
  */
+const escapeHtml = (str: string) =>
+  str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const sanitizeUrl = (url: string, fallback = 'https://ultrahealers.com') => {
+  const trimmed = url.trim();
+  if (/^https?:\/\//i.test(trimmed)) return escapeHtml(trimmed);
+  return fallback;
+};
+
 export function buildTemplateEmailHtml(
   fields: CampaignTemplateFields,
   bannerImage?: string,
@@ -63,15 +77,15 @@ export function buildTemplateEmailHtml(
   const parts: string[] = [];
 
   if (fields.title?.trim()) {
-    parts.push(`<h1>${fields.title.trim()}</h1>`);
+    parts.push(`<h1>${escapeHtml(fields.title.trim())}</h1>`);
   }
 
   if (fields.subtitle?.trim()) {
-    parts.push(`<p>${fields.subtitle.trim()}</p>`);
+    parts.push(`<p>${escapeHtml(fields.subtitle.trim())}</p>`);
   }
 
-  if (bannerImage?.trim()) {
-    parts.push(`<p><img src="${bannerImage.trim()}" alt="${altText}" /></p>`);
+  if (bannerImage?.trim() && /^https?:\/\//i.test(bannerImage.trim())) {
+    parts.push(`<p><img src="${escapeHtml(bannerImage.trim())}" alt="${escapeHtml(altText)}" /></p>`);
   }
 
   if (fields.body?.trim()) {
@@ -80,14 +94,14 @@ export function buildTemplateEmailHtml(
       .map((line) => line.trim())
       .filter(Boolean)
       .forEach((paragraph) => {
-        parts.push(`<p>${paragraph}</p>`);
+        parts.push(`<p>${escapeHtml(paragraph)}</p>`);
       });
   }
 
   if (fields.buttonText?.trim()) {
-    const href = fields.buttonUrl?.trim() || 'https://ultrahealers.com';
+    const href = sanitizeUrl(fields.buttonUrl || '', 'https://ultrahealers.com');
     parts.push(
-      `<p><a href="${href}" data-cta-button="true" style="display:inline-block;background-color:#4318FF;color:#ffffff;padding:12px 28px;border-radius:12px;font-weight:800;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;text-decoration:none;">${fields.buttonText.trim()}</a></p>`
+      `<p><a href="${href}" data-cta-button="true" style="display:inline-block;background-color:#4318FF;color:#ffffff;padding:12px 28px;border-radius:12px;font-weight:800;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;text-decoration:none;">${escapeHtml(fields.buttonText.trim())}</a></p>`
     );
   }
 

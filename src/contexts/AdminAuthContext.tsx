@@ -41,13 +41,19 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                     const isAdminClaim = idTokenResult.claims.admin === true;
                     const isSuperAdminClaim = idTokenResult.claims.super_admin === true;
 
-                    const allowedEmails = (import.meta.env.VITE_ADMIN_EMAILS || "").split(",");
-                    const isAllowedEmail = firebaseUser.email && allowedEmails.includes(firebaseUser.email);
+                    const allowedEmails = (import.meta.env.VITE_ADMIN_EMAILS || "")
+                        .split(",")
+                        .map((e: string) => e.trim().toLowerCase())
+                        .filter(Boolean);
+                    const normalizedEmail = (firebaseUser.email || "").trim().toLowerCase();
+                    const isAllowedEmail = Boolean(normalizedEmail && allowedEmails.includes(normalizedEmail));
 
-                    const isAuthorized = isAdminClaim || isAllowedEmail;
+                    const isAuthorized = isAdminClaim || isSuperAdminClaim || isAllowedEmail;
 
                     setUser({
                         ...firebaseUser,
+                        getIdToken: (forceRefresh?: boolean) => firebaseUser.getIdToken(forceRefresh),
+                        getIdTokenResult: (forceRefresh?: boolean) => firebaseUser.getIdTokenResult(forceRefresh),
                         isAdmin: isAuthorized,
                         superAdmin: isSuperAdminClaim || isAllowedEmail,
                     } as AdminUser);

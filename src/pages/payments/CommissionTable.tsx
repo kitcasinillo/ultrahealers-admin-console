@@ -1,4 +1,5 @@
 import { type ColumnDef } from "@tanstack/react-table"
+import api from "../../lib/api"
 import { DataTable } from "../../components/DataTable"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
@@ -87,10 +88,8 @@ export function CommissionTable() {
     useEffect(() => {
         const fetchRecords = async () => {
             try {
-                const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5001';
-                const response = await fetch(`${apiUrl}/api/admin/finance/commission-report`);
-                const result = await response.json();
-                if (response.ok && result.success) {
+                const { data: result } = await api.get('/api/admin/finance/commission-report');
+                if (result?.success) {
                     setData(result.records || []);
                 } else {
                     setData([]);

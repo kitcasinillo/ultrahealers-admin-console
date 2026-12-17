@@ -425,7 +425,7 @@ export function PayoutsTable() {
         });
     }, [tableData, searchTerm, statusFilter, dateRange, customDates]);
 
-    const suggestedHealers = useMemo(() => {
+    const suggestedHealers = useMemo<AdminHealerSearchResult[]>(() => {
         if (realHealerResults.length > 0 || healerSearch) {
             return realHealerResults;
         }

@@ -137,10 +137,11 @@ export default function DisputesPage() {
         onConfirm: async () => {
           setConfirmModal(p => ({ ...p, isLoading: true }));
           try {
-            await sendDisputeEmail(id);
-            showToast('Email notification sent successfully');
-          } catch (e) {
-            showToast('Failed to send email', 'error');
+            const res = await sendDisputeEmail(id);
+            showToast(res?.message || 'Email notification sent successfully');
+          } catch (e: any) {
+            const errMsg = e?.response?.data?.error || e?.message || 'Failed to send email';
+            showToast(errMsg, 'error');
           } finally {
             setConfirmModal(p => ({ ...p, isOpen: false, isLoading: false }));
           }

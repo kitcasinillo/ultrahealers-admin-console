@@ -92,11 +92,12 @@ export default function DisputeDetailPage() {
     if (!dispute) return;
     setEmailing(true);
     try {
-      await sendDisputeEmail(dispute.id);
-      showToast("Email notification sent to both parties.");
-    } catch (err) {
+      const res = await sendDisputeEmail(dispute.id);
+      showToast(res?.message || "Email notification sent to both parties.");
+    } catch (err: any) {
       console.error(err);
-      showToast("Failed to send email.", "error");
+      const errMsg = err?.response?.data?.error || err?.message || "Failed to send email.";
+      showToast(errMsg, "error");
     } finally {
       setEmailing(false);
     }

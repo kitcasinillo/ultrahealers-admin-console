@@ -15,8 +15,12 @@ export interface RedFlagMatch {
   match: string;
 }
 
+export type RedFlagSource = "chat" | "dispute_message";
+
 export interface RedFlagAlert {
   id: string;
+  source?: RedFlagSource;
+  disputeId?: string | null;
   bookingId: string;
   messageId: string | null;
   text: string;
@@ -141,6 +145,8 @@ export async function deleteRedFlag(id: string): Promise<void> {
 export function exportRedFlagsCsv(alerts: RedFlagAlert[]): Blob {
   const headers = [
     "Alert ID",
+    "Source",
+    "Dispute ID",
     "Date (ISO)",
     "Sender Name",
     "Sender ID",
@@ -173,6 +179,8 @@ export function exportRedFlagsCsv(alerts: RedFlagAlert[]): Blob {
     rows.push(
       [
         escapeCsv(a.id),
+        escapeCsv(a.source === "dispute_message" ? "Dispute Message" : "Booking Chat"),
+        escapeCsv(a.disputeId || ""),
         escapeCsv(createdIso),
         escapeCsv(a.senderName),
         escapeCsv(a.senderId),

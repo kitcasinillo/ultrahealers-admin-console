@@ -80,6 +80,9 @@ export interface DisputeMessage {
   senderName: string;
   text: string;
   evidenceUrl?: string | null;
+  redFlagged?: boolean;
+  redFlagSeverity?: 'low' | 'medium' | 'high';
+  redFlagCategories?: string[];
   createdAt: string;
 }
 
@@ -254,9 +257,12 @@ export const escalateDispute = async (id: string): Promise<Dispute> => {
   return { ...detail, severity: 'safety' };
 };
 
-export const sendDisputeEmail = async (id: string): Promise<void> => {
-  // Use existing notify-email route
-  await api.post(`/api/disputes/${id}/notify-email`);
+export const sendDisputeEmail = async (id: string): Promise<{ message?: string; sentTo?: Array<{ role: string; email: string }> }> => {
+  const response = await api.post<{ success: boolean; message?: string; sentTo?: Array<{ role: string; email: string }>; error?: string }>(`/api/disputes/${id}/notify-email`);
+  if (!response.data?.success) {
+    throw new Error(response.data?.error || 'Failed to send dispute email notification.');
+  }
+  return response.data;
 };
 
 export const DISPUTES_UPDATED_EVENT = 'uh:disputes-updated';
@@ -407,6 +413,11 @@ export const getDisputeById = async (id: string): Promise<DisputeDetail> => {
       senderName: String(m.senderName || (m.senderRole === 'admin' ? 'Admin Support' : m.senderRole === 'healer' ? 'Healer' : 'Seeker')),
       text: String(m.text || ''),
       evidenceUrl: m.evidenceUrl ? String(m.evidenceUrl) : null,
+      redFlagged: Boolean(m.redFlagged),
+      redFlagSeverity: m.redFlagSeverity === 'high' || m.redFlagSeverity === 'medium' || m.redFlagSeverity === 'low'
+        ? m.redFlagSeverity
+        : undefined,
+      redFlagCategories: Array.isArray(m.redFlagCategories) ? m.redFlagCategories.map(String) : undefined,
       createdAt: String(m.createdAt || submittedAt),
     }))
     : [];

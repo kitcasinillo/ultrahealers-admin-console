@@ -159,16 +159,35 @@ export function RedFlagsPage() {
       },
       {
         accessorKey: "bookingId",
-        header: "Booking",
-        cell: ({ row }) => (
-          <Link
-            to={`/bookings/sessions/${row.original.bookingId}`}
-            className="font-mono text-xs text-[#4318FF] dark:text-[#01A3B4] hover:underline"
-          >
-            {row.original.bookingId.slice(0, 12)}
-            {row.original.bookingId.length > 12 ? "…" : ""}
-          </Link>
-        ),
+        header: "Source / Ref",
+        cell: ({ row }) => {
+          const item = row.original;
+          const isDispute = item.source === "dispute_message" && Boolean(item.disputeId);
+          return (
+            <div className="flex flex-col gap-0.5">
+              {isDispute ? (
+                <Link
+                  to={`/disputes/${item.disputeId}`}
+                  className="font-mono text-xs text-purple-600 dark:text-purple-400 hover:underline"
+                >
+                  Dispute #{String(item.disputeId).slice(0, 10)}
+                  {String(item.disputeId).length > 10 ? "…" : ""}
+                </Link>
+              ) : (
+                <Link
+                  to={`/bookings/sessions/${item.bookingId}`}
+                  className="font-mono text-xs text-[#4318FF] dark:text-[#01A3B4] hover:underline"
+                >
+                  {item.bookingId.slice(0, 12)}
+                  {item.bookingId.length > 12 ? "…" : ""}
+                </Link>
+              )}
+              <span className="text-[10px] uppercase font-bold text-[#A3AED0]">
+                {isDispute ? "Dispute Message" : "Booking Chat"}
+              </span>
+            </div>
+          );
+        },
       },
       {
         accessorKey: "categories",

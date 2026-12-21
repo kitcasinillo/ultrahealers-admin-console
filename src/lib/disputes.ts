@@ -151,8 +151,6 @@ export const getDisputes = async (filters: GetDisputesFilters): Promise<GetDispu
       const types = filters.type.split(',').filter(Boolean);
       if (types.length === 1) params.set('type', types[0]);
     }
-    if (filters.healerId) params.set('healerId', filters.healerId);
-    if (filters.seekerId) params.set('seekerId', filters.seekerId);
 
     const endpoint = params.toString() ? `/api/disputes?${params.toString()}` : '/api/disputes';
     const response = await api.get<{ success: boolean; disputes: Array<Record<string, unknown>> }>(endpoint);
@@ -190,10 +188,13 @@ export const getDisputes = async (filters: GetDisputesFilters): Promise<GetDispu
     });
 
     if (filters.search) {
-      const s = filters.search.toLowerCase();
+      const s = filters.search.trim().toLowerCase();
       items = items.filter(d =>
         (d.id || '').toLowerCase().includes(s) ||
+        (d.bookingId || '').toLowerCase().includes(s) ||
+        (d.seekerId || '').toLowerCase().includes(s) ||
         (d.seekerName || '').toLowerCase().includes(s) ||
+        (d.healerId || '').toLowerCase().includes(s) ||
         (d.healerName || '').toLowerCase().includes(s) ||
         (d.description || '').toLowerCase().includes(s)
       );
@@ -213,17 +214,35 @@ export const getDisputes = async (filters: GetDisputesFilters): Promise<GetDispu
       items = items.filter(d => d.severity === filters.severity);
     }
 
+    if (filters.healerId) {
+      const h = filters.healerId.trim().toLowerCase();
+      items = items.filter(d =>
+        (d.healerId || '').toLowerCase().includes(h) ||
+        (d.healerName || '').toLowerCase().includes(h)
+      );
+    }
+
+    if (filters.seekerId) {
+      const sk = filters.seekerId.trim().toLowerCase();
+      items = items.filter(d =>
+        (d.seekerId || '').toLowerCase().includes(sk) ||
+        (d.seekerName || '').toLowerCase().includes(sk)
+      );
+    }
+
     if (filters.overdue) {
       items = items.filter(d => d.isOverdue);
     }
 
-    if (filters.dateFrom && filters.dateTo) {
-      const from = new Date(filters.dateFrom);
-      const to = new Date(filters.dateTo);
-      to.setHours(23, 59, 59, 999);
+    if (filters.dateFrom || filters.dateTo) {
+      const from = filters.dateFrom ? new Date(`${filters.dateFrom}T00:00:00`) : null;
+      const to = filters.dateTo ? new Date(`${filters.dateTo}T23:59:59.999`) : null;
       items = items.filter(d => {
         const submittedDate = new Date(d.submittedAt);
-        return submittedDate >= from && submittedDate <= to;
+        if (Number.isNaN(submittedDate.getTime())) return false;
+        if (from && submittedDate < from) return false;
+        if (to && submittedDate > to) return false;
+        return true;
       });
     }
 
@@ -234,11 +253,13 @@ export const getDisputes = async (filters: GetDisputesFilters): Promise<GetDispu
       inReview: items.filter(d => d.status === 'in_review').length,
     };
 
-    const page = filters.page || 1;
-    const limit = filters.limit || 50;
     const total = items.length;
-    const startIndex = (page - 1) * limit;
-    const paginatedItems = items.slice(startIndex, startIndex + limit);
+    const page = filters.page || 1;
+    // Only slice when an explicit limit is requested; otherwise let DataTable paginate all matching rows
+    const limit = filters.limit || total || 50;
+    const paginatedItems = filters.limit
+      ? items.slice((page - 1) * filters.limit, (page - 1) * filters.limit + filters.limit)
+      : items;
 
     return { data: paginatedItems, total, page, limit, summary };
   } catch (error) {

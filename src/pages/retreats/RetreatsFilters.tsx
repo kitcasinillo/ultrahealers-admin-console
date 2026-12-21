@@ -53,6 +53,7 @@ export function RetreatsFilters({ filters, setFilters, onClear, pendingCount }: 
                             <SelectItem value="inactive">Inactive</SelectItem>
                             <SelectItem value="draft">Draft</SelectItem>
                             <SelectItem value="full">Full</SelectItem>
+                            <SelectItem value="finished">Finished</SelectItem>
                             <SelectItem value="pending_review">Pending Review</SelectItem>
                             <SelectItem value="deleted">Deleted</SelectItem>
                         </SelectContent>
@@ -72,16 +73,16 @@ export function RetreatsFilters({ filters, setFilters, onClear, pendingCount }: 
                             type="number" 
                             placeholder="Min" 
                             className="w-20 h-9 rounded-lg bg-[#F4F7FE] dark:bg-white/5 border-none text-sm dark:text-white"
-                            value={filters.priceMin || ""}
-                            onChange={(e) => setFilters({ ...filters, priceMin: e.target.value ? Number(e.target.value) : undefined })}
+                            value={filters.priceMin ?? ""}
+                            onChange={(e) => setFilters({ ...filters, priceMin: e.target.value !== "" ? Number(e.target.value) : undefined })}
                         />
                         <span className="text-[#A3AED0]">-</span>
                         <Input 
                             type="number" 
                             placeholder="Max" 
                             className="w-20 h-9 rounded-lg bg-[#F4F7FE] dark:bg-white/5 border-none text-sm dark:text-white"
-                            value={filters.priceMax || ""}
-                            onChange={(e) => setFilters({ ...filters, priceMax: e.target.value ? Number(e.target.value) : undefined })}
+                            value={filters.priceMax ?? ""}
+                            onChange={(e) => setFilters({ ...filters, priceMax: e.target.value !== "" ? Number(e.target.value) : undefined })}
                         />
                     </div>
                 </div>

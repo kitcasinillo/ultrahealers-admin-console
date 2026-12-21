@@ -306,7 +306,7 @@ export function AuditLogSettings() {
                             </div>
                             <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
                                 <Filter className="w-4 h-4 text-[#A3AED0] shrink-0" />
-                                {["All", "Settings", "Listings", "Healers", "Seekers", "Disputes", "Campaigns"].map((filter) => (
+                                {["All", "Settings", "Listings", "Retreats", "Healers", "Seekers", "Disputes", "Campaigns", "Moderation", "Feedback"].map((filter) => (
                                     <button
                                         key={filter}
                                         onClick={() => setActiveFilter(filter.toLowerCase())}

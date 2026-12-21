@@ -38,12 +38,15 @@ export const BOOKING_STATUS_OPTIONS = [
   { value: 'pending_confirmation', label: 'Pending Confirmation', dotClass: 'bg-amber-500' },
   { value: 'confirmed', label: 'Confirmed', dotClass: 'bg-[#4318FF]' },
   { value: 'completed', label: 'Completed', dotClass: 'bg-emerald-500' },
+  { value: 'cancelled', label: 'Cancelled', dotClass: 'bg-red-500' },
+  { value: 'refunded', label: 'Refunded', dotClass: 'bg-purple-500' },
 ] as const;
 
 export const PAYMENT_STATUS_OPTIONS = [
   { value: 'succeeded', label: 'Succeeded', dotClass: 'bg-emerald-500' },
   { value: 'pending', label: 'Pending', dotClass: 'bg-amber-500' },
   { value: 'failed', label: 'Failed', dotClass: 'bg-red-500' },
+  { value: 'refunded', label: 'Refunded', dotClass: 'bg-purple-500' },
 ] as const;
 
 const toTitleCase = (value: string) =>

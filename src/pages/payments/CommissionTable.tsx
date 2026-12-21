@@ -140,7 +140,7 @@ export function CommissionTable() {
 
         return data.filter(record => {
             const recordDate = new Date(record.date);
-            const matchesSearch = record.healerName.toLowerCase().includes(searchTerm.toLowerCase());
+            const matchesSearch = String(record.healerName || '').toLowerCase().includes(searchTerm.toLowerCase());
             const matchesStart = startDate ? recordDate >= startDate : true;
             const matchesEnd = endDate ? recordDate <= endDate : true;
             return matchesSearch && matchesStart && matchesEnd;

@@ -61,22 +61,33 @@ export default function RetreatsPage() {
     const [editingRetreat, setEditingRetreat] = useState<Retreat | null>(null)
     const [editForm, setEditForm] = useState(emptyEditState)
 
-    const fetchData = async () => {
+    const fetchData = async (isCancelled?: () => boolean) => {
         setIsLoading(true)
         try {
             const { retreats, summary } = await getRetreats(filters)
+            if (isCancelled?.()) return
             setData(retreats)
             setSummary(summary)
         } catch (error) {
+            if (isCancelled?.()) return
             console.error("Failed to fetch retreats:", error)
             showToast("Failed to fetch retreats", "error")
         } finally {
-            setIsLoading(false)
+            if (!isCancelled?.()) {
+                setIsLoading(false)
+            }
         }
     }
 
     useEffect(() => {
-        fetchData()
+        let cancelled = false
+        const timer = setTimeout(() => {
+            fetchData(() => cancelled)
+        }, 300)
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
     }, [filters])
 
     const handleApprove = async (id: string) => {

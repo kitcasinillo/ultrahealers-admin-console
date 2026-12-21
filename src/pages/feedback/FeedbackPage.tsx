@@ -59,7 +59,7 @@ export function FeedbackPage() {
   const [deleteTarget, setDeleteTarget] = useState<FeedbackItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchItems = useCallback(async () => {
+  const fetchItems = useCallback(async (isCancelled?: () => boolean) => {
     setLoading(true);
     try {
       const res = await getFeedbackList({
@@ -69,18 +69,29 @@ export function FeedbackPage() {
         impact: impactFilter,
         search,
       });
+      if (isCancelled?.()) return;
       setItems(res.items);
       setSummary(res.summary);
     } catch (error) {
+      if (isCancelled?.()) return;
       console.error("Failed to fetch feedback:", error);
       showToast("Failed to load feature requests", "error");
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) {
+        setLoading(false);
+      }
     }
   }, [statusFilter, categoryFilter, appSourceFilter, impactFilter, search, showToast]);
 
   useEffect(() => {
-    fetchItems();
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetchItems(() => cancelled);
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [fetchItems]);
 
   const handleExport = () => {
@@ -257,7 +268,7 @@ export function FeedbackPage() {
             <Mail className="w-4 h-4" />
             Send Email Prompt
           </Button>
-          <Button variant="outline" size="sm" onClick={fetchItems} className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => fetchItems()} className="gap-1.5">
             <RefreshCcw className="w-4 h-4" />
             Refresh
           </Button>
@@ -372,6 +383,8 @@ export function FeedbackPage() {
           <option value="seeker-app">Seeker App</option>
           <option value="healer-app">Healer App</option>
           <option value="retreats-app">Retreats App</option>
+          <option value="email_prompt">Email Prompt</option>
+          <option value="booking_email">Booking Email</option>
         </select>
       </div>
 

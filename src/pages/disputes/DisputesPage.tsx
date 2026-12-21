@@ -45,7 +45,7 @@ export default function DisputesPage() {
     isLoading: false
   });
 
-  const fetchDisputes = useCallback(async () => {
+  const fetchDisputes = useCallback(async (isCancelled?: () => boolean) => {
     setLoading(true);
     try {
       const data = await getDisputes({
@@ -53,6 +53,7 @@ export default function DisputesPage() {
         status: filters.status.join(',') || undefined,
         type: filters.type.join(',') || undefined
       });
+      if (isCancelled?.()) return;
       
       const items = data.data || [];
       
@@ -77,15 +78,25 @@ export default function DisputesPage() {
         });
       }
     } catch (error) {
+      if (isCancelled?.()) return;
       console.error(error);
       showToast('Failed to load disputes', 'error');
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) {
+        setLoading(false);
+      }
     }
   }, [filters]);
 
   useEffect(() => {
-    fetchDisputes();
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetchDisputes(() => cancelled);
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [fetchDisputes]);
 
 

@@ -415,8 +415,9 @@ export function PayoutsTable() {
 
         return tableData.filter(payout => {
             const payoutDate = new Date(payout.dateInitiated);
-            const matchesSearch = payout.healer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                payout.stripePayoutId.toLowerCase().includes(searchTerm.toLowerCase());
+            const q = searchTerm.toLowerCase();
+            const matchesSearch = String(payout.healer?.name || '').toLowerCase().includes(q) ||
+                String(payout.stripePayoutId || '').toLowerCase().includes(q);
             const matchesStatus = statusFilter === 'all' || payout.status === statusFilter;
             const matchesStart = startDate ? payoutDate >= startDate : true;
             const matchesEnd = endDate ? payoutDate <= endDate : true;

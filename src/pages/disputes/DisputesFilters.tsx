@@ -177,27 +177,12 @@ export function DisputesFilters({ filters, setFilters, summary }: DisputesFilter
           </div>
         </div>
 
-        <div className="flex gap-2 w-full sm:w-auto mt-2 sm:mt-0 ml-auto">
-          <Input 
-            placeholder="Healer ID/Name" 
-            className="w-32 lg:w-40"
-            value={filters.healerId}
-            onChange={(e) => setFilters(p => ({ ...p, healerId: e.target.value }))}
-          />
-          <Input 
-            placeholder="Seeker ID/Name" 
-            className="w-32 lg:w-40"
-            value={filters.seekerId}
-            onChange={(e) => setFilters(p => ({ ...p, seekerId: e.target.value }))}
-          />
-        </div>
-
         <Button 
           variant="ghost" 
           onClick={() => setFilters({
             search: "", status: [], type: [], severity: "all", overdue: false, healerId: "", seekerId: "", dateFrom: "", dateTo: ""
           })}
-          className="text-gray-500 hover:text-gray-900 w-full sm:w-auto"
+          className="text-gray-500 hover:text-gray-900 w-full sm:w-auto sm:ml-auto"
         >
           <X className="h-4 w-4 mr-2" />
           Clear

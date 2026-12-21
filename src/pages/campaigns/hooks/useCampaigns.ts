@@ -42,13 +42,15 @@ export function useCampaigns() {
         return params
     }, [statusFilter, audienceFilter, searchQuery, dateRange, startDate, endDate, createdByFilter])
 
-    const fetchAndSetCampaigns = useCallback(async (params: Record<string, string | undefined>) => {
+    const fetchAndSetCampaigns = useCallback(async (params: Record<string, string | undefined>, isCancelled?: () => boolean) => {
         try {
             const res = await fetchCampaigns(params)
+            if (isCancelled?.()) return
             const { campaigns: data, total } = extractCampaignData(res)
             setCampaigns(data)
             setTotalCount(total)
         } catch (error) {
+            if (isCancelled?.()) return
             console.error("API Error:", error)
             toast.error("Failed to load campaigns")
         }
@@ -61,10 +63,19 @@ export function useCampaigns() {
     }, [buildParams, fetchAndSetCampaigns])
 
     useEffect(() => {
-        setLoading(true)
-        fetchAndSetCampaigns(buildParams()).finally(() => {
-            setLoading(false)
-        })
+        let cancelled = false
+        const timer = setTimeout(() => {
+            setLoading(true)
+            fetchAndSetCampaigns(buildParams(), () => cancelled).finally(() => {
+                if (!cancelled) {
+                    setLoading(false)
+                }
+            })
+        }, 300)
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
     }, [buildParams, fetchAndSetCampaigns])
 
     useEffect(() => {

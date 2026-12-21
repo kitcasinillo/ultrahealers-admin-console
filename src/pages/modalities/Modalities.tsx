@@ -69,17 +69,32 @@ export default function Modalities() {
   }, []);
 
   const filteredModalities = useMemo(() => {
+    const q = searchQuery.toLowerCase();
     return modalities.filter(m =>
-      m.name.toLowerCase().includes(searchQuery.toLowerCase())
+      String(m.name || '').toLowerCase().includes(q)
     );
   }, [modalities, searchQuery]);
 
+  // Reset to page 1 when search query changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
   // Pagination logic
-  const totalPages = Math.ceil(filteredModalities.length / itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(filteredModalities.length / itemsPerPage));
+
+  // Clamp currentPage if items are deleted and totalPages shrinks
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
   const paginatedModalities = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
+    const safePage = Math.min(currentPage, totalPages);
+    const start = (safePage - 1) * itemsPerPage;
     return filteredModalities.slice(start, start + itemsPerPage);
-  }, [filteredModalities, currentPage]);
+  }, [filteredModalities, currentPage, totalPages]);
 
   // Handlers
   const handleDragEnd = (event: DragEndEvent) => {

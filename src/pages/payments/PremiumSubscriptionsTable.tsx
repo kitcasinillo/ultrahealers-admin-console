@@ -120,7 +120,7 @@ export function PremiumSubscriptionsTable() {
 
         return data.filter(record => {
             const recordDate = new Date(record.activatedAt);
-            const matchesStatus = statusFilter === 'all' || record.status.toLowerCase() === statusFilter.toLowerCase();
+            const matchesStatus = statusFilter === 'all' || String(record.status || '').toLowerCase() === statusFilter.toLowerCase();
             const matchesStart = startDate ? recordDate >= startDate : true;
             const matchesEnd = endDate ? recordDate <= endDate : true;
             

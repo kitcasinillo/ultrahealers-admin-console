@@ -8,22 +8,57 @@ const readFileAsDataUrl = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/gif',
+  'image/webp',
+]);
+
 export const uploadCampaignImage = async (file: File, folder = 'campaigns'): Promise<string> => {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Please select a valid image file (PNG, JPG, GIF, WebP).');
+  const normalizedType = (file.type || '').toLowerCase();
+  const extAllowed = /\.(png|jpe?g|gif|webp)$/i.test(file.name || '');
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(normalizedType) && !extAllowed) {
+    throw new Error('Please select a valid image file (PNG, JPG, GIF, or WebP).');
   }
+
   const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
   if (file.size > MAX_SIZE_BYTES) {
     throw new Error('Image must be 5MB or smaller.');
   }
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('You appear to be offline. Please check your internet connection and try again.');
+  }
+
   const dataUrl = await readFileAsDataUrl(file);
-  const res = await api.post<{ success: boolean; url: string }>('/api/admin/campaigns/upload-image', {
-    dataUrl,
-    fileName: file.name,
-    folder,
-  });
-  return res.data.url;
+  try {
+    const res = await api.post<{ success: boolean; url: string }>(
+      '/api/admin/campaigns/upload-image',
+      {
+        dataUrl,
+        fileName: file.name,
+        folder,
+      },
+      {
+        timeout: 60000,
+      }
+    );
+    return res.data.url;
+  } catch (err: any) {
+    if (err?.code === 'ECONNABORTED' || String(err?.message || '').toLowerCase().includes('timeout')) {
+      throw new Error('Image upload timed out. Please check your connection and try again.');
+    }
+    if (err?.code === 'ERR_NETWORK' || !err?.response) {
+      throw new Error('Network error while uploading image. Please check your connection and try again.');
+    }
+    const serverMessage = err?.response?.data?.error;
+    if (serverMessage) {
+      throw new Error(serverMessage);
+    }
+    throw err;
+  }
 };
 
 export interface CampaignTemplateFields {

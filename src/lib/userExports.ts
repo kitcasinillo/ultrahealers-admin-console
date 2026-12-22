@@ -7,16 +7,22 @@ const formatDate = (value: string | null) => {
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
 };
 
+// Neutralize CSV formula injection (CWE-1236) for spreadsheet software
+export const sanitizeCsvCell = (value: string | null | undefined): string => {
+  const raw = String(value ?? '');
+  return /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+};
+
 export const exportHealersCsv = (rows: AdminHealer[]) => {
   const worksheet = XLSX.utils.json_to_sheet(rows.map((row) => ({
-    ID: row.id,
-    Name: row.name,
-    Email: row.email,
-    Subscription: row.subscription,
-    Status: row.status,
+    ID: sanitizeCsvCell(row.id),
+    Name: sanitizeCsvCell(row.name),
+    Email: sanitizeCsvCell(row.email),
+    Subscription: sanitizeCsvCell(row.subscription),
+    Status: sanitizeCsvCell(row.status),
     TotalEarnedUSD: row.totalEarned,
-    JoinedDate: formatDate(row.joinedDate),
-    Location: row.location || '',
+    JoinedDate: sanitizeCsvCell(formatDate(row.joinedDate)),
+    Location: sanitizeCsvCell(row.location || ''),
     Rating: row.rating ?? '',
     ReviewCount: row.reviewCount ?? '',
   })));
@@ -28,13 +34,13 @@ export const exportHealersCsv = (rows: AdminHealer[]) => {
 
 export const exportSeekersCsv = (rows: AdminSeeker[]) => {
   const worksheet = XLSX.utils.json_to_sheet(rows.map((row) => ({
-    ID: row.id,
-    Name: row.name,
-    Email: row.email,
-    Status: row.status,
+    ID: sanitizeCsvCell(row.id),
+    Name: sanitizeCsvCell(row.name),
+    Email: sanitizeCsvCell(row.email),
+    Status: sanitizeCsvCell(row.status),
     TotalSpentUSD: row.totalSpent,
-    JoinedDate: formatDate(row.joinedDate),
-    Location: row.location || '',
+    JoinedDate: sanitizeCsvCell(formatDate(row.joinedDate)),
+    Location: sanitizeCsvCell(row.location || ''),
   })));
 
   const workbook = XLSX.utils.book_new();

@@ -53,6 +53,8 @@ export function Healers() {
     const [statusFilter, setStatusFilter] = useState<"" | "Active" | "Suspended" | "Pending" | "Deleted">("")
     const [subscriptionFilter, setSubscriptionFilter] = useState<"" | "Free" | "Premium">("")
     const [verificationFilter, setVerificationFilter] = useState<"" | HealerVerificationStatus>("")
+    const [minPrice, setMinPrice] = useState("")
+    const [maxPrice, setMaxPrice] = useState("")
     const [sortBy, setSortBy] = useState<HealerSortField>("name")
     const [sortDir, setSortDir] = useState<SortDirection>("asc")
     
@@ -91,6 +93,8 @@ export function Healers() {
                         verificationStatus: verificationFilter,
                         startDate: customStartDate,
                         endDate: customEndDate,
+                        minPrice,
+                        maxPrice,
                     })
                     if (!mounted) return
                     setData(response.results)
@@ -112,7 +116,7 @@ export function Healers() {
             mounted = false
             clearTimeout(timeout)
         }
-    }, [search, statusFilter, subscriptionFilter, verificationFilter, customStartDate, customEndDate])
+    }, [search, statusFilter, subscriptionFilter, verificationFilter, customStartDate, customEndDate, minPrice, maxPrice])
 
     const handleSortFieldChange = (field: HealerSortField) => {
         setSortBy(field)
@@ -308,6 +312,8 @@ export function Healers() {
         setStatusFilter("")
         setSubscriptionFilter("")
         setVerificationFilter("")
+        setMinPrice("")
+        setMaxPrice("")
         setDateRange("All")
         setCustomStartDate("")
         setCustomEndDate("")
@@ -315,7 +321,7 @@ export function Healers() {
         setSortDir("asc")
     }
 
-    const canClear = search || statusFilter || subscriptionFilter || verificationFilter || dateRange !== "All" || customStartDate || customEndDate || sortBy !== "name" || sortDir !== "asc"
+    const canClear = search || statusFilter || subscriptionFilter || verificationFilter || minPrice || maxPrice || dateRange !== "All" || customStartDate || customEndDate || sortBy !== "name" || sortDir !== "asc"
 
     return (
         <div className="space-y-6">
@@ -434,6 +440,30 @@ export function Healers() {
                         <option value="unverified">Unverified</option>
                         <option value="rejected">Rejected</option>
                     </select>
+
+                    <div className="flex items-center gap-1.5">
+                        <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            aria-label="Minimum earned amount"
+                            value={minPrice}
+                            onChange={(e) => setMinPrice(e.target.value)}
+                            placeholder="Min $"
+                            className="h-11 w-24 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        />
+                        <span className="text-xs text-[#A3AED0]">–</span>
+                        <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            aria-label="Maximum earned amount"
+                            value={maxPrice}
+                            onChange={(e) => setMaxPrice(e.target.value)}
+                            placeholder="Max $"
+                            className="h-11 w-24 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        />
+                    </div>
 
                     <div className="flex items-center gap-1.5">
                         <select

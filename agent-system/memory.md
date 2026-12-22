@@ -155,6 +155,16 @@ This file persists key architectural discoveries, long-term project context, and
   - `healer-app/src/lib/n8n.js`, `seeker-app/src/lib/n8n.js`, `config/email.js`, `notificationService.js`, `n8nRoutes.js`: switched to `getApiBaseUrl()` + Bearer token + 3-attempt Koyeb cold-start retries + `keepalive: true`, added SMTP timeouts, and aligned admin signup emails to `LESSON-002`.
   - `campaignController.js`: added RFC 8058 `List-Unsubscribe-Post` + query-token support, plain-text multipart fallback, subject emoji stripping, idempotent unsubscribe replay handling, and profile-existence + role-scoped checks on `customRecipients`.
 
+### MEM-014: CMS User Sorting & Filtering Hardening (Price Aggregation, Date Parsing, CSV Safety)
+- **Date Recorded**: 2026-12-22
+- **Source**: CMS User Sorting & Filtering QA Test & Remediation
+- **Importance Level**: High
+- **Tags**: `[user-management, sorting, filtering, bookings, csv-security]`
+- **Summary**: Fixed backend date range parsing/validation, added real booking total aggregation and `minPrice`/`maxPrice` filters for Healers and Seekers, made `status`/`subscription` API filters case-insensitive, mapped `stripeAccountId` for search, and added CWE-1236 CSV formula sanitization to `userExports.ts`.
+- **Full Context**:
+  - `backend-server/controllers/adminUsersController.js`: `listHealers` and `listSeekers` now aggregate non-cancelled/non-refunded `bookings` and `retreat_bookings` totals so list-view `totalEarned`/`totalSpent` match real activity; added `minPrice`/`maxPrice` filtering, numeric timestamp date comparison with `400` validation on invalid dates/prices, case-insensitive `status`/`subscription` filters, and `stripeAccountId` in `mapHealerListItem`.
+  - `ultrahealers-admin-console`: Added `Min $` / `Max $` price range inputs to `Healers.tsx` and `Seekers.tsx`, wired query params in `src/lib/users.ts`, and added `sanitizeCsvCell` in `src/lib/userExports.ts`.
+
 ---
 
 ## 📥 Template for New Entries

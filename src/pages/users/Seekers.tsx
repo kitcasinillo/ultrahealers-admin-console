@@ -45,6 +45,8 @@ export function Seekers() {
     const [error, setError] = useState<string | null>(null)
     const [search, setSearch] = useState("")
     const [statusFilter, setStatusFilter] = useState<"" | "Active" | "Suspended" | "Pending" | "Deleted">("")
+    const [minPrice, setMinPrice] = useState("")
+    const [maxPrice, setMaxPrice] = useState("")
     const [sortBy, setSortBy] = useState<SeekerSortField>("name")
     const [sortDir, setSortDir] = useState<SortDirection>("asc")
     
@@ -72,6 +74,8 @@ export function Seekers() {
                         status: statusFilter,
                         startDate: customStartDate,
                         endDate: customEndDate,
+                        minPrice,
+                        maxPrice,
                     })
                     if (!mounted) return
                     setData(response.results)
@@ -93,7 +97,7 @@ export function Seekers() {
             mounted = false
             clearTimeout(timeout)
         }
-    }, [search, statusFilter, customStartDate, customEndDate])
+    }, [search, statusFilter, customStartDate, customEndDate, minPrice, maxPrice])
 
     const handleSortFieldChange = (field: SeekerSortField) => {
         setSortBy(field)
@@ -246,6 +250,8 @@ export function Seekers() {
     const clearFilters = () => {
         setSearch("")
         setStatusFilter("")
+        setMinPrice("")
+        setMaxPrice("")
         setDateRange("All")
         setCustomStartDate("")
         setCustomEndDate("")
@@ -253,7 +259,7 @@ export function Seekers() {
         setSortDir("asc")
     }
 
-    const canClear = search || statusFilter || dateRange !== "All" || customStartDate || customEndDate || sortBy !== "name" || sortDir !== "asc"
+    const canClear = search || statusFilter || minPrice || maxPrice || dateRange !== "All" || customStartDate || customEndDate || sortBy !== "name" || sortDir !== "asc"
 
     return (
         <div className="space-y-6">
@@ -330,6 +336,30 @@ export function Seekers() {
                         <option value="Pending">Pending</option>
                         <option value="Deleted">Deleted</option>
                     </select>
+
+                    <div className="flex items-center gap-1.5">
+                        <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            aria-label="Minimum spent amount"
+                            value={minPrice}
+                            onChange={(e) => setMinPrice(e.target.value)}
+                            placeholder="Min $"
+                            className="h-11 w-24 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        />
+                        <span className="text-xs text-[#A3AED0]">–</span>
+                        <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            aria-label="Maximum spent amount"
+                            value={maxPrice}
+                            onChange={(e) => setMaxPrice(e.target.value)}
+                            placeholder="Max $"
+                            className="h-11 w-24 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                        />
+                    </div>
 
                     <div className="flex items-center gap-1.5">
                         <select

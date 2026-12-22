@@ -108,6 +108,8 @@ export type UserListFilters = {
   verificationStatus?: '' | HealerVerificationStatus;
   startDate?: string;
   endDate?: string;
+  minPrice?: string;
+  maxPrice?: string;
 };
 
 export type UsersResponse<T> = {
@@ -125,6 +127,8 @@ export async function fetchHealers(filters: UserListFilters = {}): Promise<Users
       verificationStatus: filters.verificationStatus || undefined,
       startDate: filters.startDate || undefined,
       endDate: filters.endDate || undefined,
+      minPrice: filters.minPrice !== undefined && filters.minPrice !== '' ? filters.minPrice : undefined,
+      maxPrice: filters.maxPrice !== undefined && filters.maxPrice !== '' ? filters.maxPrice : undefined,
     },
   });
   return {
@@ -146,6 +150,8 @@ export async function fetchSeekers(filters: UserListFilters = {}): Promise<Users
       status: filters.status || undefined,
       startDate: filters.startDate || undefined,
       endDate: filters.endDate || undefined,
+      minPrice: filters.minPrice !== undefined && filters.minPrice !== '' ? filters.minPrice : undefined,
+      maxPrice: filters.maxPrice !== undefined && filters.maxPrice !== '' ? filters.maxPrice : undefined,
     },
   });
   return {

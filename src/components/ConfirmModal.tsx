@@ -19,6 +19,7 @@ interface ConfirmModalProps {
     cancelText?: string;
     variant?: "default" | "destructive";
     isLoading?: boolean;
+    confirmDisabled?: boolean;
     requiredConfirmText?: string;
     children?: ReactNode;
 }
@@ -33,6 +34,7 @@ export function ConfirmModal({
     cancelText = "Cancel",
     variant = "destructive",
     isLoading = false,
+    confirmDisabled = false,
     requiredConfirmText,
     children,
 }: ConfirmModalProps) {
@@ -44,7 +46,7 @@ export function ConfirmModal({
         }
     }, [isOpen])
 
-    const isConfirmBlocked = Boolean(requiredConfirmText && typedConfirm.trim() !== requiredConfirmText)
+    const isConfirmBlocked = Boolean(confirmDisabled || (requiredConfirmText && typedConfirm.trim() !== requiredConfirmText))
 
     return (
         <Dialog open={isOpen} onOpenChange={(open: boolean) => !open && onClose()}>

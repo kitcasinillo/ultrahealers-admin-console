@@ -165,6 +165,18 @@ This file persists key architectural discoveries, long-term project context, and
   - `backend-server/controllers/adminUsersController.js`: `listHealers` and `listSeekers` now aggregate non-cancelled/non-refunded `bookings` and `retreat_bookings` totals so list-view `totalEarned`/`totalSpent` match real activity; added `minPrice`/`maxPrice` filtering, numeric timestamp date comparison with `400` validation on invalid dates/prices, case-insensitive `status`/`subscription` filters, and `stripeAccountId` in `mapHealerListItem`.
   - `ultrahealers-admin-console`: Added `Min $` / `Max $` price range inputs to `Healers.tsx` and `Seekers.tsx`, wired query params in `src/lib/users.ts`, and added `sanitizeCsvCell` in `src/lib/userExports.ts`.
 
+### MEM-015: Admin-Deleted Listings Visibility in Healer App & Safe Restore
+- **Date Recorded**: 2026-12-22
+- **Source**: Listing Deletion Flow Enhancement
+- **Importance Level**: High
+- **Tags**: `[listings, soft-delete, healer-app, admin-console, free-tier-limit]`
+- **Summary**: Updated admin listing soft-deletion to distinguish admin vs. healer deletions (`deleted_by_role`), display admin-deleted listings as disabled **Removed by Admin** cards in `healer-app`, require a deletion reason in Admin Console, and safely restore listings as `Hidden` when a free healer is already at their active listing limit.
+- **Full Context**:
+  - `backend-server/controllers/adminListingsController.js`: `deleteAdminListing` writes `deleted_by_role: 'admin'`; `restoreAdminListing` clears it and checks free-tier `listing_limit_free` before reinstating `'active'` status (downgrading to `'hidden'` with `restoredAsHiddenDueToLimit: true` if at limit).
+  - `backend-server/utils/bookingStatus.js`: Fixed `isActiveOrUnfinishedBooking` to treat flag-map cancellation/refund statuses (`booking-cancelled`, `cancelled-by-healer`, `cancelled-by-seeker`, `refunded`) as terminal.
+  - `ultrahealers-admin-console`: `ConfirmModal.tsx` adds `confirmDisabled`; `ListingDetail.tsx` requires a deletion reason with quick preset chips and displays a toast when a listing is safely restored as `Hidden`.
+  - `healer-app`: `src/lib/listings.js` adds `isAdminDeletedListing` and writes `deleted_by_role: 'healer'` on self-delete; `MyListings.jsx` renders admin-deleted listings in a muted **Removed by Admin** section with reason, date, disabled actions, and a Contact Support link (excluded from free slot counts).
+
 ---
 
 ## 📥 Template for New Entries

@@ -21,6 +21,14 @@ const formatDate = (value: string | null) => {
 }
 
 
+const DELETE_REASON_PRESETS = [
+    "Policy violation",
+    "Duplicate listing",
+    "Incomplete or inaccurate details",
+    "Prohibited content",
+    "Requested by healer",
+]
+
 export function ListingDetail() {
     const { user: admin } = useAdminAuth()
     const { id } = useParams()
@@ -168,7 +176,11 @@ export function ListingDetail() {
                 canDelete: (prev.activeBookingCount || 0) === 0,
             } : prev)
             setIsRestoreModalOpen(false)
-            showToast(`Listing restored to ${restored.status}.`, "success")
+            if (restored.restoredAsHiddenDueToLimit) {
+                showToast("Listing restored as Hidden because the healer has reached their free account listing limit.", "success")
+            } else {
+                showToast(`Listing restored to ${restored.status}.`, "success")
+            }
         } catch (err: any) {
             console.error("Failed to restore listing:", err)
             showToast(err?.response?.data?.error || err?.message || "Failed to restore listing", "error")
@@ -248,7 +260,7 @@ export function ListingDetail() {
                 <div className="rounded-xl border border-zinc-300 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900/60 px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300 flex items-start gap-3">
                     <Archive className="h-5 w-5 shrink-0 mt-0.5 text-zinc-500" />
                     <div className="space-y-1">
-                        <p className="font-semibold">This listing has been deleted and is hidden from Seekers and Healers.</p>
+                        <p className="font-semibold">This listing has been deleted, is hidden from Seekers, and appears as Removed by Admin to the Healer.</p>
                         <p className="text-xs text-muted-foreground">
                             Historical records and booking activity remain viewable below.
                             {data.deletedAt ? ` Deleted on ${formatDate(data.deletedAt)}` : ""}
@@ -436,23 +448,45 @@ export function ListingDetail() {
                 }}
                 onConfirm={handleDeleteConfirm}
                 title="Delete Listing"
-                description="This listing will be hidden from Seekers, Healers, and default admin views. Historical booking records and metrics will remain viewable, and you can restore it later."
+                description="This listing will be hidden from Seekers and displayed as Removed by Admin in the Healer's dashboard along with your reason. Historical booking records remain viewable, and you can restore it later."
                 confirmText="Delete Listing"
                 variant="destructive"
                 isLoading={saving}
+                confirmDisabled={!deleteReason.trim()}
             >
-                <div className="space-y-1.5">
-                    <label htmlFor="delete-listing-reason" className="text-xs font-medium text-muted-foreground">
-                        Reason for deletion (optional)
-                    </label>
-                    <textarea
-                        id="delete-listing-reason"
-                        rows={3}
-                        value={deleteReason}
-                        onChange={(e) => setDeleteReason(e.target.value)}
-                        placeholder="e.g., Duplicate listing, policy violation, requested by healer..."
-                        className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-background px-3 py-2 text-sm outline-none focus:border-[#4318FF]"
-                    />
+                <div className="space-y-2.5">
+                    <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-1.5">Quick reasons</p>
+                        <div className="flex flex-wrap gap-1.5">
+                            {DELETE_REASON_PRESETS.map((preset) => (
+                                <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={() => setDeleteReason(preset)}
+                                    className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                                        deleteReason.trim() === preset
+                                            ? "bg-red-50 border-red-300 text-red-700 dark:bg-red-900/30 dark:border-red-700 dark:text-red-300 font-semibold"
+                                            : "border-slate-200 dark:border-white/10 text-muted-foreground hover:bg-muted"
+                                    }`}
+                                >
+                                    {preset}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="space-y-1.5">
+                        <label htmlFor="delete-listing-reason" className="text-xs font-medium text-muted-foreground">
+                            Reason for deletion <span className="text-red-500">*</span>
+                        </label>
+                        <textarea
+                            id="delete-listing-reason"
+                            rows={3}
+                            value={deleteReason}
+                            onChange={(e) => setDeleteReason(e.target.value)}
+                            placeholder="Explain why this listing is being removed (visible to the healer)..."
+                            className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-background px-3 py-2 text-sm outline-none focus:border-[#4318FF]"
+                        />
+                    </div>
                 </div>
             </ConfirmModal>
 

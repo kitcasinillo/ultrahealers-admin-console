@@ -117,6 +117,7 @@ export async function restoreListing(
       id: string;
       source: string;
       status: AdminListing['status'];
+      restoredAsHiddenDueToLimit?: boolean;
       restoredAt: string;
       restoredBy: string | null;
     };

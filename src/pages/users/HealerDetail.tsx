@@ -193,6 +193,17 @@ export function HealerDetail() {
 
         const previousStatus = data.verificationStatus || (data.verified ? "verified" : "unverified")
         const reason = verifyReason.trim() || undefined
+        const reasonRequired = verifyTargetStatus === "rejected" || verifyTargetStatus === "unverified"
+
+        if (reasonRequired && !reason) {
+            showToast(
+                verifyTargetStatus === "rejected"
+                    ? "Please provide feedback explaining why the verification is rejected."
+                    : "Please provide a reason for revoking healer verification.",
+                "error"
+            )
+            return
+        }
 
         try {
             setSaving(true)
@@ -1033,11 +1044,18 @@ export function HealerDetail() {
                     </DialogHeader>
                     <div className="space-y-2 py-2">
                         <label htmlFor="healer-verify-reason" className="text-sm font-medium block">
-                            {verifyTargetStatus === "rejected" ? "Feedback / Reason (recommended)" : "Reason (optional)"}
+                            {verifyTargetStatus === "rejected" ? (
+                                <>Feedback / Reason <span className="text-red-500">*</span></>
+                            ) : verifyTargetStatus === "unverified" ? (
+                                <>Reason <span className="text-red-500">*</span></>
+                            ) : (
+                                "Reason (optional)"
+                            )}
                         </label>
                         <input
                             id="healer-verify-reason"
                             type="text"
+                            required={verifyTargetStatus === "rejected" || verifyTargetStatus === "unverified"}
                             value={verifyReason}
                             onChange={(e) => setVerifyReason(e.target.value)}
                             placeholder={
@@ -1050,6 +1068,11 @@ export function HealerDetail() {
                             disabled={saving}
                             className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-blue-500 dark:border-white/10 dark:bg-white/5 dark:text-white"
                         />
+                        {(verifyTargetStatus === "rejected" || verifyTargetStatus === "unverified") && !verifyReason.trim() && (
+                            <p className="text-xs text-[#A3AED0]">
+                                A reason is required and will be emailed to the healer.
+                            </p>
+                        )}
                     </div>
                     <DialogFooter className="gap-2 sm:gap-0">
                         <Button
@@ -1063,7 +1086,10 @@ export function HealerDetail() {
                         <Button
                             variant={verifyTargetStatus === "verified" ? "default" : "destructive"}
                             onClick={handleVerificationConfirm}
-                            disabled={saving}
+                            disabled={
+                                saving ||
+                                ((verifyTargetStatus === "rejected" || verifyTargetStatus === "unverified") && !verifyReason.trim())
+                            }
                             className="rounded-xl font-bold"
                         >
                             {saving

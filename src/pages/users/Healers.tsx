@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { type ColumnDef } from "@tanstack/react-table"
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, MoreHorizontal, Search, X, TrendingUp, UserCheck, ShieldAlert } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { DataTable } from "../../components/DataTable"
 import { Badge } from "../../components/ui/badge"
 import { Button } from "../../components/ui/button"
@@ -45,14 +45,45 @@ const DEFAULT_SORT_DIR: Record<HealerSortField, SortDirection> = {
     date: "desc",
 }
 
+const VALID_VERIFICATION_FILTERS: HealerVerificationStatus[] = [
+    "unverified",
+    "pending_review",
+    "verified",
+    "rejected",
+]
+
+const parseVerificationFilterParam = (val: string | null): "" | HealerVerificationStatus => {
+    const normalized = String(val || "").toLowerCase().trim() as HealerVerificationStatus
+    return VALID_VERIFICATION_FILTERS.includes(normalized) ? normalized : ""
+}
+
 export function Healers() {
+    const [searchParams, setSearchParams] = useSearchParams()
     const [data, setData] = useState<AdminHealer[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [search, setSearch] = useState("")
     const [statusFilter, setStatusFilter] = useState<"" | "Active" | "Suspended" | "Pending" | "Deleted">("")
     const [subscriptionFilter, setSubscriptionFilter] = useState<"" | "Free" | "Premium">("")
-    const [verificationFilter, setVerificationFilter] = useState<"" | HealerVerificationStatus>("")
+    const [verificationFilter, setVerificationFilter] = useState<"" | HealerVerificationStatus>(() =>
+        parseVerificationFilterParam(searchParams.get("verificationStatus"))
+    )
+
+    useEffect(() => {
+        const paramFilter = parseVerificationFilterParam(searchParams.get("verificationStatus"))
+        setVerificationFilter((prev) => (prev === paramFilter ? prev : paramFilter))
+    }, [searchParams])
+
+    const handleVerificationFilterChange = (next: "" | HealerVerificationStatus) => {
+        setVerificationFilter(next)
+        const nextParams = new URLSearchParams(searchParams)
+        if (next) {
+            nextParams.set("verificationStatus", next)
+        } else {
+            nextParams.delete("verificationStatus")
+        }
+        setSearchParams(nextParams, { replace: true })
+    }
     const [minPrice, setMinPrice] = useState("")
     const [maxPrice, setMaxPrice] = useState("")
     const [sortBy, setSortBy] = useState<HealerSortField>("name")
@@ -376,7 +407,7 @@ export function Healers() {
                     <Button
                         type="button"
                         size="sm"
-                        onClick={() => setVerificationFilter("pending_review")}
+                        onClick={() => handleVerificationFilterChange("pending_review")}
                         className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl shrink-0"
                     >
                         Review Pending ({pendingVerificationCount})
@@ -431,7 +462,7 @@ export function Healers() {
                     <select
                         aria-label="Filter by verification status"
                         value={verificationFilter}
-                        onChange={(e) => setVerificationFilter(e.target.value as typeof verificationFilter)}
+                        onChange={(e) => handleVerificationFilterChange(e.target.value as "" | HealerVerificationStatus)}
                         className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
                     >
                         <option value="">All verification</option>

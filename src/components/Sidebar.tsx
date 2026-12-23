@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { Users, LayoutDashboard, List, Activity, Settings, UserCircle, MessageSquareWarning, CreditCard, Mail, Calendar, BarChart3, Search, Bell, Home, Clock, X, ShieldAlert, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DISPUTES_UPDATED_EVENT, hasOpenDisputes } from "@/lib/disputes";
@@ -13,6 +13,7 @@ interface SidebarProps {
 }
 
 function SidebarContent({ onClose, hasOpenDisputes: showOpenDisputeBadge, hasOpenRedFlags: showOpenRedFlagsBadge, hasNewFeedback: showNewFeedbackBadge, pendingVerificationsCount = 0 }: { onClose?: () => void; hasOpenDisputes?: boolean; hasOpenRedFlags?: boolean; hasNewFeedback?: boolean; pendingVerificationsCount?: number }) {
+    const navigate = useNavigate();
     const handleNavClick = () => {
         if (onClose) {
             onClose();
@@ -70,12 +71,20 @@ function SidebarContent({ onClose, hasOpenDisputes: showOpenDisputeBadge, hasOpe
                                     <UserCircle className={cn("h-5 w-5 transition-colors", isActive ? "text-[#4318FF] dark:text-white" : "text-[#A3AED0] group-hover:text-[#4318FF] dark:group-hover:text-white")} />
                                     <span>Healers</span>
                                     {pendingVerificationsCount > 0 && (
-                                        <span
-                                            title={`${pendingVerificationsCount} healer account${pendingVerificationsCount === 1 ? "" : "s"} pending verification review`}
-                                            className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-white text-[11px] font-bold shadow-sm"
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                navigate("/users/healers?verificationStatus=pending_review");
+                                                handleNavClick();
+                                            }}
+                                            title={`Review ${pendingVerificationsCount} healer account${pendingVerificationsCount === 1 ? "" : "s"} pending verification`}
+                                            aria-label={`Review ${pendingVerificationsCount} pending healer verifications`}
+                                            className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shadow-sm transition-colors"
                                         >
                                             {pendingVerificationsCount > 99 ? "99+" : pendingVerificationsCount}
-                                        </span>
+                                        </button>
                                     )}
                                     {isActive && <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-9 bg-[#4318FF] dark:bg-[#01A3B4] rounded-l-full" />}
                                 </>

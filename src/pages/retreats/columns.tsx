@@ -36,6 +36,8 @@ export type Retreat = {
     bookedSpots: number
     status: StatusType | "finished"
     revenue: number
+    activeBookingCount?: number
+    canDelete?: boolean
     shortDescription?: string
     longDescription?: string
 }
@@ -246,11 +248,16 @@ export const getColumns = ({ onApprove, onDelete, onRestore, onPermanentDelete, 
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator className="bg-gray-100 dark:bg-white/5 mx-1" />
                                     <DropdownMenuItem
-                                        onClick={() => onDelete(retreat.id)}
-                                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10"
+                                        disabled={toSafeNumber(retreat.activeBookingCount) > 0}
+                                        onClick={() => toSafeNumber(retreat.activeBookingCount) === 0 && onDelete(retreat.id)}
+                                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 cursor-pointer text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <Trash2 className="h-4 w-4" />
-                                        <span className="font-semibold text-sm">Delete Retreat</span>
+                                        <span className="font-semibold text-sm">
+                                            {toSafeNumber(retreat.activeBookingCount) > 0
+                                                ? `Delete (${toSafeNumber(retreat.activeBookingCount)} active)`
+                                                : "Delete Retreat"}
+                                        </span>
                                     </DropdownMenuItem>
                                 </>
                             )}

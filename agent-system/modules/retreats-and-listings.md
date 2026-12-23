@@ -29,7 +29,8 @@ The Retreats & Listings module allows administrators to inspect, moderate, appro
 - Published retreats cannot have their base price modified if active paid bookings exist.
 - Rejection of a retreat requires an administrative rationale entry in `admin_audit_logs`.
 - Session listings and retreats cannot be deleted if they have any active or unfinished booking (`HTTP 409 Conflict`). Deletion uses soft-delete (`status: 'deleted'`, `is_deleted: true`, `deleted_by_role: 'admin'`, `previous_status` preserved) so historical bookings remain viewable and items can be restored.
-- Admin-deleted session listings remain visible to the owning healer in `healer-app` under a disabled **Removed by Admin** section (showing the required deletion reason and a Contact Support link, excluded from the free-tier active listing limit), while healer-deleted listings remain hidden. Restoring a listing for a free healer already at their active listing limit safely restores it as `Hidden`.
+- Admin-deleted session listings and retreats remain visible to the owning healer in `healer-app` under a disabled **Removed by Admin** section (showing the required deletion reason and a Contact Support link, excluded from the free-tier active listing limit), while healer-deleted items remain hidden. Restoring a session listing for a free healer already at their active listing limit safely restores it as `Hidden`.
+- Retreat active-booking guards query `bookings.listingId`, `retreat_bookings.retreatListingId`, and `retreat_bookings.retreatId`, and expose `activeBookingCount` on `GET /api/admin/retreats` so both the list dropdown and detail page disable deletion upfront when active bookings exist.
 
 ---
 

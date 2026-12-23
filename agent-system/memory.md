@@ -175,7 +175,8 @@ This file persists key architectural discoveries, long-term project context, and
   - `backend-server/controllers/adminListingsController.js`: `deleteAdminListing` writes `deleted_by_role: 'admin'`; `restoreAdminListing` clears it and checks free-tier `listing_limit_free` before reinstating `'active'` status (downgrading to `'hidden'` with `restoredAsHiddenDueToLimit: true` if at limit).
   - `backend-server/utils/bookingStatus.js`: Fixed `isActiveOrUnfinishedBooking` to treat flag-map cancellation/refund statuses (`booking-cancelled`, `cancelled-by-healer`, `cancelled-by-seeker`, `refunded`) as terminal.
   - `ultrahealers-admin-console`: `ConfirmModal.tsx` adds `confirmDisabled`; `ListingDetail.tsx` requires a deletion reason with quick preset chips and displays a toast when a listing is safely restored as `Hidden`.
-  - `healer-app`: `src/lib/listings.js` adds `isAdminDeletedListing` and writes `deleted_by_role: 'healer'` on self-delete; `MyListings.jsx` renders admin-deleted listings in a muted **Removed by Admin** section with reason, date, disabled actions, and a Contact Support link (excluded from free slot counts).
+  - `healer-app`: `src/lib/listings.js` and `src/lib/retreats.js` add `isAdminDeletedListing`/`isAdminDeletedRetreat` and write `deleted_by_role: 'healer'` on self-delete; `MyListings.jsx` and `MyRetreats.jsx` render admin-deleted items in a muted **Removed by Admin** section with reason, date, disabled actions, and a Contact Support link (excluded from free slot counts).
+  - `backend-server/controllers/adminRetreatsController.js` & `ultrahealers-admin-console/src/pages/retreats/`: Aligned retreat deletion with `deleted_by_role: 'admin'`, added fallback `retreatId` active-booking lookup, exposed `activeBookingCount`/`canDelete` on `listAdminRetreats` to disable delete upfront in `columns.tsx`, and required deletion reason with quick presets alongside typed `DELETE` in `RetreatsPage.tsx` and `RetreatDetail.tsx`.
 
 ---
 

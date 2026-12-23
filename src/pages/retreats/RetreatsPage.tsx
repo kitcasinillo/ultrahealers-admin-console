@@ -42,6 +42,14 @@ const emptyEditState = {
     longDescription: "",
 }
 
+const DELETE_RETREAT_REASON_PRESETS = [
+    "Policy violation",
+    "Cancelled by host",
+    "Duplicate retreat",
+    "Incomplete or inaccurate details",
+    "Prohibited content",
+]
+
 const isoDateForInput = (value?: string | null) => value ? String(value).slice(0, 10) : ""
 
 export default function RetreatsPage() {
@@ -382,23 +390,45 @@ export default function RetreatsPage() {
                 }}
                 onConfirm={handleConfirmDelete}
                 title="Delete Retreat?"
-                description="This retreat will be hidden from Seekers, Healers, and default admin views. Historical booking records remain viewable, and you can restore it later."
+                description="This retreat will be hidden from Seekers and displayed as Removed by Admin in the Healer's dashboard along with your reason. Historical booking records remain viewable, and you can restore it later."
                 confirmText="Delete Retreat"
                 requiredConfirmText="DELETE"
+                confirmDisabled={!deleteReason.trim()}
                 isLoading={isActionLoading}
             >
-                <div className="space-y-1.5">
-                    <label htmlFor="delete-retreat-reason" className="text-xs font-medium text-muted-foreground">
-                        Reason for deletion (optional)
-                    </label>
-                    <textarea
-                        id="delete-retreat-reason"
-                        rows={3}
-                        value={deleteReason}
-                        onChange={(e) => setDeleteReason(e.target.value)}
-                        placeholder="e.g., Cancelled by host, duplicate retreat, policy violation..."
-                        className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-background px-3 py-2 text-sm outline-none focus:border-[#4318FF]"
-                    />
+                <div className="space-y-2.5">
+                    <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-1.5">Quick reasons</p>
+                        <div className="flex flex-wrap gap-1.5">
+                            {DELETE_RETREAT_REASON_PRESETS.map((preset) => (
+                                <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={() => setDeleteReason(preset)}
+                                    className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                                        deleteReason.trim() === preset
+                                            ? "bg-red-50 border-red-300 text-red-700 dark:bg-red-900/30 dark:border-red-700 dark:text-red-300 font-semibold"
+                                            : "border-slate-200 dark:border-white/10 text-muted-foreground hover:bg-muted"
+                                    }`}
+                                >
+                                    {preset}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="space-y-1.5">
+                        <label htmlFor="delete-retreat-reason" className="text-xs font-medium text-muted-foreground">
+                            Reason for deletion <span className="text-red-500">*</span>
+                        </label>
+                        <textarea
+                            id="delete-retreat-reason"
+                            rows={3}
+                            value={deleteReason}
+                            onChange={(e) => setDeleteReason(e.target.value)}
+                            placeholder="Explain why this retreat is being removed (visible to the healer)..."
+                            className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-background px-3 py-2 text-sm outline-none focus:border-[#4318FF]"
+                        />
+                    </div>
                 </div>
             </ConfirmModal>
 

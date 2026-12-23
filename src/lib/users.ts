@@ -2,6 +2,16 @@ import api from './api';
 
 export type HealerVerificationStatus = 'unverified' | 'pending_review' | 'verified' | 'rejected';
 
+export type HealerVerificationHistoryEntry = {
+  status: HealerVerificationStatus | string;
+  action: 'submitted' | 'approved' | 'rejected' | 'revoked' | string;
+  timestamp: string | null;
+  actorRole: 'healer' | 'admin';
+  actorEmail?: string | null;
+  actorId?: string | null;
+  reason?: string | null;
+};
+
 export type AdminHealer = {
   id: string;
   name: string;
@@ -83,6 +93,7 @@ export type AdminHealerDetail = AdminHealer & {
   languages: string[];
   credentials?: HealerCredential[];
   licenses?: HealerCredential[];
+  verificationHistory?: HealerVerificationHistoryEntry[];
   education?: Array<Record<string, unknown>>;
   experience?: HealerExperience | Array<Record<string, unknown>> | null;
   stripeAccountId: string;
@@ -204,6 +215,7 @@ export type VerificationUpdateResult = {
   verified: boolean;
   verificationStatus: 'verified' | 'unverified' | 'rejected' | 'pending_review';
   reason?: string | null;
+  verificationHistory?: HealerVerificationHistoryEntry[];
   authSynced?: boolean;
   emailSent?: boolean;
   emailError?: string | null;

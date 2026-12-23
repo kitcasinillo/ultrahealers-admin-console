@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useParams, Link, useNavigate } from "react-router-dom"
-import { AlertTriangle, ArrowLeft, Award, Briefcase, Calendar, ExternalLink, FileText, GraduationCap, Mail, MapPin, MoreVertical, RotateCcw, ShieldCheck, ShieldOff, Trash2, User } from "lucide-react"
+import { AlertTriangle, ArrowLeft, Award, Briefcase, Calendar, Clock, ExternalLink, FileText, GraduationCap, History, Mail, MapPin, MoreVertical, RotateCcw, ShieldCheck, ShieldOff, Trash2, User } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Badge } from "../../components/ui/badge"
 import {
@@ -113,6 +113,11 @@ export function HealerDetail() {
         const shouldSuspend = currentStatus !== "Suspended"
         const reason = shouldSuspend ? suspendReason.trim() || undefined : undefined
 
+        if (shouldSuspend && !reason) {
+            showToast("Please provide a reason for suspending this healer account.", "error")
+            return
+        }
+
         try {
             setSaving(true)
             const result = await updateHealerSuspension(id, shouldSuspend, reason)
@@ -154,6 +159,11 @@ export function HealerDetail() {
         const currentStatus = data.status
         const shouldDelete = currentStatus !== "Deleted"
         const reason = shouldDelete ? deleteReason.trim() || undefined : undefined
+
+        if (shouldDelete && !reason) {
+            showToast("Please provide a reason for deleting this healer account.", "error")
+            return
+        }
 
         try {
             setSaving(true)
@@ -216,6 +226,7 @@ export function HealerDetail() {
                           verified: result.verified,
                           verificationStatus: (result.verificationStatus as typeof prev.verificationStatus) || verifyTargetStatus,
                           verificationReason: result.reason ?? null,
+                          verificationHistory: result.verificationHistory ?? prev.verificationHistory,
                       }
                     : prev
             )
@@ -764,6 +775,93 @@ export function HealerDetail() {
                                 )
                             })()}
                         </div>
+
+                        {/* Verification History Timeline */}
+                        <div className="border border-border/50 bg-card/60 backdrop-blur-sm shadow-sm rounded-xl p-6">
+                            <div className="flex items-center justify-between gap-2 mb-4">
+                                <h3 className="font-semibold flex items-center gap-2">
+                                    <History className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                                    Verification History
+                                </h3>
+                                <Badge variant="secondary" className="text-[11px] shrink-0">
+                                    {data.verificationHistory?.length || 0}
+                                </Badge>
+                            </div>
+
+                            {!data.verificationHistory || data.verificationHistory.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">
+                                    No verification activity recorded yet.
+                                </p>
+                            ) : (
+                                <div className="max-h-72 overflow-y-auto pr-2">
+                                <ol className="relative border-l border-border/70 ml-2 space-y-4">
+                                    {data.verificationHistory.map((entry, idx) => {
+                                        const isApproved = entry.status === "verified" || entry.action === "approved"
+                                        const isSubmitted = entry.status === "pending_review" || entry.action === "submitted"
+                                        const isRejected = entry.status === "rejected" || entry.action === "rejected"
+
+                                        const dotClass = isApproved
+                                            ? "bg-emerald-500"
+                                            : isSubmitted
+                                              ? "bg-cyan-500"
+                                              : isRejected
+                                                ? "bg-red-500"
+                                                : "bg-amber-500"
+
+                                        const actionLabel = isApproved
+                                            ? "Approved & Verified"
+                                            : isSubmitted
+                                              ? "Submitted for Review"
+                                              : isRejected
+                                                ? "Verification Rejected"
+                                                : "Verification Revoked"
+
+                                        const badgeClass = isApproved
+                                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800"
+                                            : isSubmitted
+                                              ? "bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-900/20 dark:text-cyan-300 dark:border-cyan-800"
+                                              : isRejected
+                                                ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800"
+                                                : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800"
+
+                                        return (
+                                            <li key={`${entry.timestamp || "ts"}-${idx}`} className="pl-5 relative">
+                                                <span
+                                                    className={`absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-background ${dotClass}`}
+                                                />
+                                                <div className="space-y-1">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <Badge className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badgeClass}`}>
+                                                            {actionLabel}
+                                                        </Badge>
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <Clock className="h-3 w-3 shrink-0" />
+                                                            {formatDate(entry.timestamp)}
+                                                        </span>
+                                                        <span>•</span>
+                                                        <span>
+                                                            {entry.actorRole === "healer"
+                                                                ? "By Healer"
+                                                                : entry.actorEmail
+                                                                  ? `By ${entry.actorEmail}`
+                                                                  : "By Admin"}
+                                                        </span>
+                                                    </div>
+                                                    {entry.reason && (
+                                                        <p className="text-xs text-foreground/90 bg-muted/40 rounded-md px-2.5 py-1.5 border border-border/50 mt-1">
+                                                            {entry.reason}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </li>
+                                        )
+                                    })}
+                                </ol>
+                                </div>
+                            )}
+                        </div>
                     </div>
 
                     <div className="col-span-full lg:col-span-2 space-y-6">
@@ -876,11 +974,12 @@ export function HealerDetail() {
                     </DialogHeader>
                     {data?.status !== "Suspended" && (
                         <div className="space-y-2 py-2">
-                            <label htmlFor="healer-suspend-reason" className="text-sm font-medium">
-                                Reason (optional)
+                            <label htmlFor="healer-suspend-reason" className="text-sm font-medium block">
+                                Reason <span className="text-red-500">*</span>
                             </label>
                             <textarea
                                 id="healer-suspend-reason"
+                                required
                                 value={suspendReason}
                                 onChange={(e) => setSuspendReason(e.target.value)}
                                 placeholder="Enter a reason for suspending this account..."
@@ -888,6 +987,11 @@ export function HealerDetail() {
                                 disabled={saving}
                                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
                             />
+                            {!suspendReason.trim() && (
+                                <p className="text-xs text-[#A3AED0]">
+                                    A reason is required when suspending a healer account.
+                                </p>
+                            )}
                         </div>
                     )}
                     <DialogFooter className="gap-2 sm:gap-0">
@@ -902,7 +1006,7 @@ export function HealerDetail() {
                         <Button
                             variant={data?.status === "Suspended" ? "default" : "destructive"}
                             onClick={handleSuspendConfirm}
-                            disabled={saving}
+                            disabled={saving || (data?.status !== "Suspended" && !suspendReason.trim())}
                             className="rounded-xl font-bold"
                         >
                             {saving
@@ -929,11 +1033,12 @@ export function HealerDetail() {
                     </DialogHeader>
                     {data?.status !== "Deleted" && (
                         <div className="space-y-2 py-2">
-                            <label htmlFor="healer-delete-reason" className="text-sm font-medium">
-                                Reason (optional)
+                            <label htmlFor="healer-delete-reason" className="text-sm font-medium block">
+                                Reason <span className="text-red-500">*</span>
                             </label>
                             <textarea
                                 id="healer-delete-reason"
+                                required
                                 value={deleteReason}
                                 onChange={(e) => setDeleteReason(e.target.value)}
                                 placeholder="Enter a reason for deleting this account..."
@@ -941,6 +1046,11 @@ export function HealerDetail() {
                                 disabled={saving}
                                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-[#4318FF] dark:border-white/10 dark:bg-white/5 dark:text-white"
                             />
+                            {!deleteReason.trim() && (
+                                <p className="text-xs text-[#A3AED0]">
+                                    A reason is required when deleting a healer account.
+                                </p>
+                            )}
                         </div>
                     )}
                     <DialogFooter className="gap-2 sm:gap-0">
@@ -955,7 +1065,7 @@ export function HealerDetail() {
                         <Button
                             variant={data?.status === "Deleted" ? "default" : "destructive"}
                             onClick={handleSoftDeleteConfirm}
-                            disabled={saving}
+                            disabled={saving || (data?.status !== "Deleted" && !deleteReason.trim())}
                             className="rounded-xl font-bold"
                         >
                             {saving
